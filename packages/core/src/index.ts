@@ -165,6 +165,23 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
   inspectorHover.className = "gf-inspector-box gf-inspector-hover";
   const inspectorPinned = document.createElement("div");
   inspectorPinned.className = "gf-inspector-box gf-inspector-pinned gf-hidden";
+  const inspectorMargin = document.createElement("div");
+  inspectorMargin.className = "gf-inspector-margin gf-hidden";
+  const inspectorPadding = ["top", "right", "bottom", "left"].map((side) => {
+    const band = document.createElement("div");
+    band.className = `gf-inspector-padding gf-inspector-padding-${side} gf-hidden`;
+    return band;
+  });
+  const inspectorMeasureX = document.createElement("div");
+  inspectorMeasureX.className = "gf-inspector-measure gf-inspector-measure-x gf-hidden";
+  const inspectorMeasureXLabel = document.createElement("span");
+  inspectorMeasureX.append(inspectorMeasureXLabel);
+  const inspectorMeasureY = document.createElement("div");
+  inspectorMeasureY.className = "gf-inspector-measure gf-inspector-measure-y gf-hidden";
+  const inspectorMeasureYLabel = document.createElement("span");
+  inspectorMeasureY.append(inspectorMeasureYLabel);
+  const inspectorLayout = document.createElement("div");
+  inspectorLayout.className = "gf-inspector-layout gf-hidden";
   const inspectorLabel = document.createElement("div");
   inspectorLabel.className = "gf-inspector-label";
   const inspectorDistance = document.createElement("div");
@@ -176,6 +193,11 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
   inspectorLayer.append(
     inspectorHover,
     inspectorPinned,
+    inspectorMargin,
+    ...inspectorPadding,
+    inspectorMeasureX,
+    inspectorMeasureY,
+    inspectorLayout,
     inspectorLabel,
     inspectorDistance,
     inspectorStatus,
@@ -294,6 +316,16 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
   let inspectorOn = false;
   let hoveredElement: Element | null = null;
   let pinnedElement: Element | null = null;
+  let inspectorDetailOn = false;
+  let inspectorAdvancedOn = false;
+  let inspectorSnapshot: {
+    element: Element;
+    width: number;
+    height: number;
+    left: number;
+    top: number;
+    viewportWidth: number;
+  } | null = null;
   let previousCursor = "";
   let suppressNextPageClick = false;
   let panelOpen = options.panel !== false && safeRead(DEFAULT_PANEL_STORAGE_KEY) === "true";
@@ -657,16 +689,468 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     return Math.round(value * 10) / 10;
   }
 
-  function computedSpacing(element: Element) {
-    if (typeof getComputedStyle !== "function") return "";
+  function numericStyle(value: string | undefined) {
+    return Number.parseFloat(value ?? "") || 0;
+  }
+
+  function computedBoxModel(element: Element) {
+    const empty = {
+      padding: [0, 0, 0, 0] as [number, number, number, number],
+      margin: [0, 0, 0, 0] as [number, number, number, number],
+      border: [0, 0, 0, 0] as [number, number, number, number],
+    };
+    if (typeof getComputedStyle !== "function") return empty;
     const style = getComputedStyle(element);
-    const values = [
-      style.paddingTop,
-      style.paddingRight,
-      style.paddingBottom,
-      style.paddingLeft,
-    ].map((value) => Number.parseFloat(value) || 0);
-    return values.some(Boolean) ? `padding ${values.map(rounded).join(" ")}` : "";
+    return {
+      padding: [
+        numericStyle(style.paddingTop),
+        numericStyle(style.paddingRight),
+        numericStyle(style.paddingBottom),
+        numericStyle(style.paddingLeft),
+      ] as [number, number, number, number],
+      margin: [
+        numericStyle(style.marginTop),
+        numericStyle(style.marginRight),
+        numericStyle(style.marginBottom),
+        numericStyle(style.marginLeft),
+      ] as [number, number, number, number],
+      border: [
+        numericStyle(style.borderTopWidth),
+        numericStyle(style.borderRightWidth),
+        numericStyle(style.borderBottomWidth),
+        numericStyle(style.borderLeftWidth),
+      ] as [number, number, number, number],
+    };
+  }
+
+  function computedSpacing(element: Element) {
+    const { padding } = computedBoxModel(element);
+    return padding.some(Boolean) ? `padding ${padding.map(rounded).join(" ")}` : "";
+  }
+
+  function hideInspectorDetails() {
+    inspectorMargin.classList.add("gf-hidden");
+    for (const band of inspectorPadding) band.classList.add("gf-hidden");
+    inspectorMeasureX.classList.add("gf-hidden");
+    inspectorMeasureY.classList.add("gf-hidden");
+    inspectorLayout.classList.add("gf-hidden");
+    inspectorLayout.replaceChildren();
+  }
+
+  type InspectorLayout = {
+    kind: "flex" | "grid";
+    direction: string;
+    rowGap: number;
+    columnGap: number;
+    align: string;
+    justify: string;
+    alignContent: string;
+  };
+
+  function computedLayout(element: Element): InspectorLayout | null {
+    if (typeof getComputedStyle !== "function") return null;
+    const style = getComputedStyle(element);
+    const display = style.display;
+    if (
+      display !== "flex" &&
+      display !== "inline-flex" &&
+      display !== "grid" &&
+      display !== "inline-grid"
+    ) {
+      return null;
+    }
+    return {
+      kind: display.includes("flex") ? "flex" : "grid",
+      direction: style.flexDirection || "row",
+      rowGap: numericStyle(style.rowGap),
+      columnGap: numericStyle(style.columnGap),
+      align: style.alignItems || "normal",
+      justify: style.justifyContent || "normal",
+      alignContent: style.alignContent || "normal",
+    };
+  }
+
+  function layoutSummary(layout: InspectorLayout) {
+    const gaps =
+      layout.rowGap === layout.columnGap
+        ? `gap ${rounded(layout.rowGap)}`
+        : `row ${rounded(layout.rowGap)} · column ${rounded(layout.columnGap)}`;
+    const alignment = [
+      layout.justify !== "normal" ? `justify ${layout.justify}` : "",
+      layout.align !== "normal" && layout.align !== "stretch" ? `align ${layout.align}` : "",
+      layout.alignContent !== "normal" && layout.alignContent !== "stretch"
+        ? `content ${layout.alignContent}`
+        : "",
+    ].filter(Boolean);
+    const base = layout.kind === "flex" ? `flex ${layout.direction} · ${gaps}` : `grid · ${gaps}`;
+    return [base, ...alignment].join(" · ");
+  }
+
+  function boxModelSummary(element: Element) {
+    if (!inspectorAdvancedOn || typeof getComputedStyle !== "function") return "";
+    const style = getComputedStyle(element);
+    const { margin, border } = computedBoxModel(element);
+    const details = [
+      margin.some(Boolean) ? `margin ${margin.map(rounded).join(" ")}` : "",
+      border.some(Boolean) ? `border ${border.map(rounded).join(" ")}` : "",
+      style.boxSizing ? `box ${style.boxSizing}` : "",
+      style.overflow && style.overflow !== "visible" ? `overflow ${style.overflow}` : "",
+    ].filter(Boolean);
+    return details.join(" · ");
+  }
+
+  function inspectorBreadcrumb(element: Element) {
+    if (!inspectorAdvancedOn) return "";
+    const parts: string[] = [];
+    let current: Element | null = element;
+    while (current && current !== document.body && parts.length < 4) {
+      parts.unshift(describeElement(current));
+      current = current.parentElement;
+    }
+    return parts.join(" > ");
+  }
+
+  function snapshotSummary(element: Element, rect: ReturnType<typeof inspectorRect>) {
+    if (!inspectorSnapshot || inspectorSnapshot.element !== element) return "";
+    const widthDelta = rounded(rect.width - inspectorSnapshot.width);
+    const heightDelta = rounded(rect.height - inspectorSnapshot.height);
+    const leftDelta = rounded(rect.left - inspectorSnapshot.left);
+    const topDelta = rounded(rect.top - inspectorSnapshot.top);
+    return `snapshot ${inspectorSnapshot.viewportWidth}px · Δ size ${widthDelta} × ${heightDelta} · position ${leftDelta}, ${topDelta}`;
+  }
+
+  function overflowSummary(element: Element) {
+    if (!inspectorAdvancedOn || !(element instanceof HTMLElement)) return "";
+    const overflowX = Math.max(0, element.scrollWidth - element.clientWidth);
+    const overflowY = Math.max(0, element.scrollHeight - element.clientHeight);
+    return overflowX || overflowY
+      ? `overflow detected · x ${rounded(overflowX)} · y ${rounded(overflowY)}`
+      : "";
+  }
+
+  function appendLayoutRect(className: string, rect: ReturnType<typeof inspectorRect>, label = "") {
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const marker = document.createElement("div");
+    marker.className = className;
+    placeInspectorBox(marker, rect);
+    if (label) {
+      const value = document.createElement("span");
+      value.textContent = label;
+      marker.append(value);
+    }
+    inspectorLayout.append(marker);
+  }
+
+  function inspectorContentRect(element: Element, rect: ReturnType<typeof inspectorRect>) {
+    const { padding, border } = computedBoxModel(element);
+    const left = rect.left + border[3] + padding[3];
+    const top = rect.top + border[0] + padding[0];
+    const width = Math.max(0, rect.width - border[1] - border[3] - padding[1] - padding[3]);
+    const height = Math.max(0, rect.height - border[0] - border[2] - padding[0] - padding[2]);
+    return { left, top, right: left + width, bottom: top + height, width, height };
+  }
+
+  function placeInspectorLayout(
+    element: Element,
+    layout: InspectorLayout | null,
+    containerRect: ReturnType<typeof inspectorRect>,
+  ) {
+    inspectorLayout.replaceChildren();
+    if (!inspectorDetailOn || !layout || pinnedElement !== element) {
+      inspectorLayout.classList.add("gf-hidden");
+      return "";
+    }
+
+    const children = Array.from(element.children)
+      .map((child) => ({ element: child, rect: inspectorRect(child) }))
+      .filter(({ rect }) => rect.width > 0 && rect.height > 0);
+    for (const child of children) {
+      appendLayoutRect("gf-inspector-layout-child", child.rect);
+    }
+
+    const seen = new Set<string>();
+    const gapValues = { x: [] as number[], y: [] as number[] };
+    const addGap = (
+      axis: "x" | "y",
+      start: number,
+      end: number,
+      crossStart: number,
+      crossEnd: number,
+    ) => {
+      const size = end - start;
+      if (size <= 0 || crossEnd <= crossStart) return;
+      const key = [axis, rounded(start), rounded(end), rounded(crossStart), rounded(crossEnd)].join(
+        ":",
+      );
+      if (seen.has(key)) return;
+      seen.add(key);
+      gapValues[axis].push(rounded(size));
+      const rect =
+        axis === "x"
+          ? {
+              left: start,
+              right: end,
+              top: crossStart,
+              bottom: crossEnd,
+              width: size,
+              height: crossEnd - crossStart,
+            }
+          : {
+              left: crossStart,
+              right: crossEnd,
+              top: start,
+              bottom: end,
+              width: crossEnd - crossStart,
+              height: size,
+            };
+      appendLayoutRect(
+        `gf-inspector-layout-gap gf-inspector-layout-gap-${axis}`,
+        rect,
+        String(rounded(size)),
+      );
+    };
+
+    for (const child of children) {
+      const first = child.rect;
+      const right = children
+        .filter(
+          ({ rect }) =>
+            rect.left >= first.right &&
+            Math.min(first.bottom, rect.bottom) > Math.max(first.top, rect.top),
+        )
+        .sort((a, b) => a.rect.left - b.rect.left)[0]?.rect;
+      if (right) {
+        addGap(
+          "x",
+          first.right,
+          right.left,
+          Math.max(first.top, right.top),
+          Math.min(first.bottom, right.bottom),
+        );
+      }
+
+      const below = children
+        .filter(
+          ({ rect }) =>
+            rect.top >= first.bottom &&
+            Math.min(first.right, rect.right) > Math.max(first.left, rect.left),
+        )
+        .sort((a, b) => a.rect.top - b.rect.top)[0]?.rect;
+      if (below) {
+        addGap(
+          "y",
+          first.bottom,
+          below.top,
+          Math.max(first.left, below.left),
+          Math.min(first.right, below.right),
+        );
+      }
+    }
+
+    const contentRect = inspectorContentRect(element, containerRect);
+    if (inspectorAdvancedOn && layout.kind === "flex") {
+      const horizontal = layout.direction.startsWith("row");
+      const reverse = layout.direction.endsWith("reverse");
+      const axis = document.createElement("div");
+      axis.className = `gf-inspector-layout-axis gf-inspector-layout-axis-${horizontal ? "x" : "y"}${reverse ? " gf-inspector-layout-axis-reverse" : ""}`;
+      axis.style.left = `${horizontal ? contentRect.left : contentRect.left + contentRect.width / 2}px`;
+      axis.style.top = `${horizontal ? contentRect.top + contentRect.height / 2 : contentRect.top}px`;
+      if (horizontal) axis.style.width = `${contentRect.width}px`;
+      else axis.style.height = `${contentRect.height}px`;
+      const label = document.createElement("span");
+      label.textContent = "main axis";
+      axis.append(label);
+      inspectorLayout.append(axis);
+    } else if (inspectorAdvancedOn && typeof getComputedStyle === "function") {
+      const style = getComputedStyle(element);
+      const addTracks = (value: string, axis: "x" | "y") => {
+        const sizes = value
+          .split(" ")
+          .map(numericStyle)
+          .filter((size) => size > 0);
+        if (sizes.length < 1) return;
+        const gap = axis === "x" ? layout.columnGap : layout.rowGap;
+        const available = axis === "x" ? contentRect.width : contentRect.height;
+        const occupied = sizes.reduce((total, size) => total + size, 0) + gap * (sizes.length - 1);
+        const alignment = axis === "x" ? layout.justify : layout.alignContent;
+        const free = Math.max(0, available - occupied);
+        const offset =
+          alignment === "end" || alignment === "flex-end"
+            ? free
+            : alignment === "center"
+              ? free / 2
+              : 0;
+        let position = (axis === "x" ? contentRect.left : contentRect.top) + offset;
+        sizes.forEach((size, index) => {
+          const track = document.createElement("div");
+          track.className = `gf-inspector-layout-track gf-inspector-layout-track-${axis}`;
+          if (axis === "x") {
+            track.style.left = `${position}px`;
+            track.style.top = `${contentRect.top}px`;
+            track.style.width = `${size}px`;
+            track.style.height = `${contentRect.height}px`;
+            position += size + layout.columnGap;
+          } else {
+            track.style.left = `${contentRect.left}px`;
+            track.style.top = `${position}px`;
+            track.style.width = `${contentRect.width}px`;
+            track.style.height = `${size}px`;
+            position += size + layout.rowGap;
+          }
+          const label = document.createElement("span");
+          label.textContent = `${index + 1} · ${rounded(size)}`;
+          track.append(label);
+          inspectorLayout.append(track);
+        });
+      };
+      addTracks(style.gridTemplateColumns || "", "x");
+      addTracks(style.gridTemplateRows || "", "y");
+    }
+    inspectorLayout.classList.remove("gf-hidden");
+
+    const audit = (axis: "x" | "y") => {
+      const values = gapValues[axis];
+      if (!values.length) return "";
+      const counts = new Map<number, number>();
+      for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+      const distribution = [...counts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .map(([value, count]) => `${value}px ×${count}`)
+        .join(", ");
+      return `${axis} gaps ${distribution}${counts.size > 1 ? " · inconsistent" : " · consistent"}`;
+    };
+    return inspectorAdvancedOn ? [audit("x"), audit("y")].filter(Boolean).join(" · ") : "";
+  }
+
+  function placeInspectorBoxModel(element: Element, rect: ReturnType<typeof inspectorRect>) {
+    if (!inspectorDetailOn) {
+      hideInspectorDetails();
+      return;
+    }
+
+    const { padding, margin, border } = computedBoxModel(element);
+    const [paddingTop, paddingRight, paddingBottom, paddingLeft] = padding;
+    const [marginTop, marginRight, marginBottom, marginLeft] = margin;
+    const [borderTop, borderRight, borderBottom, borderLeft] = border;
+    const contentLeft = rect.left + borderLeft;
+    const contentTop = rect.top + borderTop;
+    const contentWidth = Math.max(0, rect.width - borderLeft - borderRight);
+    const contentHeight = Math.max(0, rect.height - borderTop - borderBottom);
+    const bands = [
+      { left: contentLeft, top: contentTop, width: contentWidth, height: paddingTop },
+      {
+        left: contentLeft + contentWidth - paddingRight,
+        top: contentTop + paddingTop,
+        width: paddingRight,
+        height: Math.max(0, contentHeight - paddingTop - paddingBottom),
+      },
+      {
+        left: contentLeft,
+        top: contentTop + contentHeight - paddingBottom,
+        width: contentWidth,
+        height: paddingBottom,
+      },
+      {
+        left: contentLeft,
+        top: contentTop + paddingTop,
+        width: paddingLeft,
+        height: Math.max(0, contentHeight - paddingTop - paddingBottom),
+      },
+    ];
+
+    inspectorPadding.forEach((band, index) => {
+      const box = bands[index];
+      band.style.left = `${box.left}px`;
+      band.style.top = `${box.top}px`;
+      band.style.width = `${box.width}px`;
+      band.style.height = `${box.height}px`;
+      band.classList.toggle("gf-hidden", box.width <= 0 || box.height <= 0);
+    });
+
+    inspectorMargin.style.left = `${rect.left - marginLeft}px`;
+    inspectorMargin.style.top = `${rect.top - marginTop}px`;
+    inspectorMargin.style.width = `${rect.width + marginLeft + marginRight}px`;
+    inspectorMargin.style.height = `${rect.height + marginTop + marginBottom}px`;
+    inspectorMargin.classList.toggle("gf-hidden", !margin.some(Boolean));
+  }
+
+  function placeInspectorMeasurements(
+    hoverRect: ReturnType<typeof inspectorRect>,
+    pinnedRect: ReturnType<typeof inspectorRect>,
+  ) {
+    inspectorMeasureX.classList.add("gf-hidden");
+    inspectorMeasureY.classList.add("gf-hidden");
+    if (!inspectorDetailOn) return;
+
+    const horizontal =
+      hoverRect.left >= pinnedRect.right
+        ? { start: pinnedRect.right, end: hoverRect.left }
+        : pinnedRect.left >= hoverRect.right
+          ? { start: hoverRect.right, end: pinnedRect.left }
+          : null;
+    if (horizontal) {
+      const overlapTop = Math.max(hoverRect.top, pinnedRect.top);
+      const overlapBottom = Math.min(hoverRect.bottom, pinnedRect.bottom);
+      const y =
+        overlapBottom >= overlapTop
+          ? (overlapTop + overlapBottom) / 2
+          : (hoverRect.top + pinnedRect.top) / 2;
+      inspectorMeasureX.style.left = `${horizontal.start}px`;
+      inspectorMeasureX.style.top = `${y}px`;
+      inspectorMeasureX.style.width = `${horizontal.end - horizontal.start}px`;
+      inspectorMeasureXLabel.textContent = String(rounded(horizontal.end - horizontal.start));
+      inspectorMeasureX.classList.remove("gf-hidden");
+    }
+
+    const vertical =
+      hoverRect.top >= pinnedRect.bottom
+        ? { start: pinnedRect.bottom, end: hoverRect.top }
+        : pinnedRect.top >= hoverRect.bottom
+          ? { start: hoverRect.bottom, end: pinnedRect.top }
+          : null;
+    if (vertical) {
+      const overlapLeft = Math.max(hoverRect.left, pinnedRect.left);
+      const overlapRight = Math.min(hoverRect.right, pinnedRect.right);
+      const x =
+        overlapRight >= overlapLeft
+          ? (overlapLeft + overlapRight) / 2
+          : (hoverRect.left + pinnedRect.left) / 2;
+      inspectorMeasureY.style.left = `${x}px`;
+      inspectorMeasureY.style.top = `${vertical.start}px`;
+      inspectorMeasureY.style.height = `${vertical.end - vertical.start}px`;
+      inspectorMeasureYLabel.textContent = String(rounded(vertical.end - vertical.start));
+      inspectorMeasureY.classList.remove("gf-hidden");
+    }
+  }
+
+  function spacingDiagnosis(
+    first: Element,
+    second: Element,
+    firstRect: ReturnType<typeof inspectorRect>,
+    secondRect: ReturnType<typeof inspectorRect>,
+  ) {
+    if (!inspectorDetailOn || first.parentElement !== second.parentElement) return "";
+    const parent = first.parentElement;
+    const layout = parent ? computedLayout(parent) : null;
+    const firstBox = computedBoxModel(first);
+    const secondBox = computedBoxModel(second);
+    if (secondRect.left >= firstRect.right) {
+      const margins = rounded(firstBox.margin[1] + secondBox.margin[3]);
+      return `source x · CSS gap ${rounded(layout?.columnGap ?? 0)} · margins ${margins}`;
+    }
+    if (firstRect.left >= secondRect.right) {
+      const margins = rounded(secondBox.margin[1] + firstBox.margin[3]);
+      return `source x · CSS gap ${rounded(layout?.columnGap ?? 0)} · margins ${margins}`;
+    }
+    if (secondRect.top >= firstRect.bottom) {
+      const margins = rounded(firstBox.margin[2] + secondBox.margin[0]);
+      return `source y · CSS gap ${rounded(layout?.rowGap ?? 0)} · margins ${margins}`;
+    }
+    if (firstRect.top >= secondRect.bottom) {
+      const margins = rounded(secondBox.margin[2] + firstBox.margin[0]);
+      return `source y · CSS gap ${rounded(layout?.rowGap ?? 0)} · margins ${margins}`;
+    }
+    return "overlapping siblings";
   }
 
   function renderInspector() {
@@ -676,6 +1160,7 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     if (pinnedElement && !pinnedElement.isConnected) pinnedElement = null;
 
     if (!hoveredElement) {
+      hideInspectorDetails();
       inspectorHover.classList.add("gf-hidden");
       inspectorLabel.classList.add("gf-hidden");
       inspectorDistance.classList.add("gf-hidden");
@@ -685,13 +1170,22 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     }
 
     const hoverRect = inspectorRect(hoveredElement);
+    const layout = computedLayout(hoveredElement);
     placeInspectorBox(inspectorHover, hoverRect);
+    placeInspectorBoxModel(hoveredElement, hoverRect);
+    const layoutAudit = placeInspectorLayout(hoveredElement, layout, hoverRect);
     inspectorHover.classList.remove("gf-hidden");
 
     const details = [
       describeElement(hoveredElement),
       `${rounded(hoverRect.width)} × ${rounded(hoverRect.height)}`,
-      computedSpacing(hoveredElement),
+      inspectorDetailOn ? computedSpacing(hoveredElement) : "",
+      inspectorDetailOn && layout && pinnedElement === hoveredElement ? layoutSummary(layout) : "",
+      layoutAudit,
+      boxModelSummary(hoveredElement),
+      overflowSummary(hoveredElement),
+      inspectorAdvancedOn ? snapshotSummary(hoveredElement, hoverRect) : "",
+      inspectorBreadcrumb(hoveredElement),
     ].filter(Boolean);
     inspectorLabel.replaceChildren();
     for (const detail of details) {
@@ -706,11 +1200,20 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     const comparing = pinnedElement && pinnedElement !== hoveredElement;
     inspectorPinned.classList.toggle("gf-hidden", !pinnedElement);
     inspectorDistance.classList.toggle("gf-hidden", !comparing);
-    if (!pinnedElement) return;
+    if (!pinnedElement) {
+      inspectorMeasureX.classList.add("gf-hidden");
+      inspectorMeasureY.classList.add("gf-hidden");
+      return;
+    }
 
     const pinnedRect = inspectorRect(pinnedElement);
     placeInspectorBox(inspectorPinned, pinnedRect);
-    if (!comparing) return;
+    if (!comparing) {
+      inspectorMeasureX.classList.add("gf-hidden");
+      inspectorMeasureY.classList.add("gf-hidden");
+      return;
+    }
+    placeInspectorMeasurements(hoverRect, pinnedRect);
 
     const horizontalGap =
       hoverRect.left >= pinnedRect.right
@@ -726,7 +1229,8 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
           : 0;
     const leftDelta = Math.abs(hoverRect.left - pinnedRect.left);
     const topDelta = Math.abs(hoverRect.top - pinnedRect.top);
-    inspectorDistance.textContent = `gap x ${rounded(horizontalGap)} · y ${rounded(verticalGap)}  |  align x ${rounded(leftDelta)} · y ${rounded(topDelta)}`;
+    const source = spacingDiagnosis(pinnedElement, hoveredElement, pinnedRect, hoverRect);
+    inspectorDistance.textContent = `gap x ${rounded(horizontalGap)} · y ${rounded(verticalGap)}  |  align x ${rounded(leftDelta)} · y ${rounded(topDelta)}${source ? `  |  ${source}` : ""}`;
     inspectorDistance.style.left = `${Math.max(8, (hoverRect.left + pinnedRect.left) / 2)}px`;
     inspectorDistance.style.top = `${Math.max(8, (hoverRect.top + pinnedRect.top) / 2)}px`;
   }
@@ -737,10 +1241,16 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     if (next) {
       previousCursor = document.documentElement.style.cursor;
       document.documentElement.style.cursor = "crosshair";
+      inspectorStatus.textContent =
+        "Geometry Inspector · Page interactions paused · Option for spacing · Shift+Option for advanced · Esc to exit";
     } else {
       document.documentElement.style.cursor = previousCursor;
       hoveredElement = null;
       pinnedElement = null;
+      inspectorDetailOn = false;
+      inspectorAdvancedOn = false;
+      inspectorSnapshot = null;
+      hideInspectorDetails();
       inspectorLayer.classList.add("gf-hidden");
     }
     scheduleRender();
@@ -1317,7 +1827,106 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
 
   const onScroll = () => scheduleSync();
 
+  function announceInspector(message: string) {
+    inspectorStatus.textContent = message;
+  }
+
+  function moveInspectorSelection(key: string) {
+    const current = pinnedElement ?? hoveredElement;
+    if (!current) return false;
+    const next =
+      key === "ArrowUp"
+        ? current.parentElement
+        : key === "ArrowDown"
+          ? current.firstElementChild
+          : key === "ArrowLeft"
+            ? current.previousElementSibling
+            : key === "ArrowRight"
+              ? current.nextElementSibling
+              : null;
+    if (
+      !next ||
+      next === document.body ||
+      next === document.documentElement ||
+      host.contains(next)
+    ) {
+      announceInspector("Geometry Inspector · No element in that direction");
+      return true;
+    }
+    pinnedElement = next;
+    hoveredElement = next;
+    announceInspector(`Geometry Inspector · Selected ${describeElement(next)}`);
+    renderInspector();
+    return true;
+  }
+
+  function inspectorReport(element: Element) {
+    const rect = inspectorRect(element);
+    const layout = computedLayout(element);
+    const box = computedBoxModel(element);
+    return {
+      element: describeElement(element),
+      breadcrumb: inspectorBreadcrumb(element),
+      viewportWidth: getViewportWidth(),
+      rect: {
+        left: rounded(rect.left),
+        top: rounded(rect.top),
+        width: rounded(rect.width),
+        height: rounded(rect.height),
+      },
+      padding: box.padding.map(rounded),
+      margin: box.margin.map(rounded),
+      border: box.border.map(rounded),
+      layout,
+      overflow: overflowSummary(element),
+      snapshot: snapshotSummary(element, rect),
+    };
+  }
+
+  async function copyInspectorReport() {
+    const element = pinnedElement ?? hoveredElement;
+    if (!element || !navigator.clipboard?.writeText) {
+      announceInspector("Geometry Inspector · Copy unavailable");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(inspectorReport(element), null, 2));
+      announceInspector("Geometry Inspector · Geometry copied");
+    } catch {
+      announceInspector("Geometry Inspector · Copy unavailable");
+    }
+  }
+
+  function exportInspectorReport() {
+    const element = pinnedElement ?? hoveredElement;
+    if (!element || typeof URL.createObjectURL !== "function") {
+      announceInspector("Geometry Inspector · Export unavailable");
+      return;
+    }
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(inspectorReport(element), null, 2)], { type: "application/json" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `guideframe-${describeElement(element)
+      .replace(/[^a-z0-9]+/gi, "-")
+      .toLowerCase()}.json`;
+    shadow.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    announceInspector("Geometry Inspector · Geometry exported");
+  }
+
   const onKeyDown = (event: KeyboardEvent) => {
+    if (inspectorOn && event.key === "Alt") {
+      inspectorDetailOn = true;
+      inspectorAdvancedOn = event.shiftKey;
+      renderInspector();
+    } else if (inspectorOn && event.key === "Shift" && inspectorDetailOn) {
+      inspectorAdvancedOn = true;
+      renderInspector();
+    }
     if (event.key === "Escape" && marquee) {
       event.preventDefault();
       endMarquee();
@@ -1342,6 +1951,40 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
       closeClearMenu();
       clearControl.focus();
       return;
+    }
+
+    if (inspectorOn && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      if (event.key.startsWith("Arrow") && moveInspectorSelection(event.key)) {
+        event.preventDefault();
+        return;
+      }
+      const inspectorKey = event.key.toLowerCase();
+      const selected = pinnedElement ?? hoveredElement;
+      if (event.shiftKey && inspectorKey === "s" && selected) {
+        event.preventDefault();
+        const rect = inspectorRect(selected);
+        inspectorSnapshot = {
+          element: selected,
+          width: rect.width,
+          height: rect.height,
+          left: rect.left,
+          top: rect.top,
+          viewportWidth: getViewportWidth(),
+        };
+        announceInspector(`Geometry Inspector · Snapshot saved at ${getViewportWidth()}px`);
+        renderInspector();
+        return;
+      }
+      if (event.shiftKey && inspectorKey === "c") {
+        event.preventDefault();
+        void copyInspectorReport();
+        return;
+      }
+      if (event.shiftKey && inspectorKey === "e") {
+        event.preventDefault();
+        exportInspectorReport();
+        return;
+      }
     }
 
     /*
@@ -1429,6 +2072,24 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
       event.preventDefault();
       setInspector(!inspectorOn);
     }
+  };
+
+  const onKeyUp = (event: KeyboardEvent) => {
+    if (event.key === "Shift" && inspectorAdvancedOn) {
+      inspectorAdvancedOn = false;
+      renderInspector();
+    } else if (event.key === "Alt" && inspectorDetailOn) {
+      inspectorDetailOn = false;
+      inspectorAdvancedOn = false;
+      renderInspector();
+    }
+  };
+
+  const onWindowBlur = () => {
+    if (!inspectorDetailOn) return;
+    inspectorDetailOn = false;
+    inspectorAdvancedOn = false;
+    renderInspector();
   };
 
   rulerX.addEventListener("pointerdown", (event) => onRulerPointerDown(event, "y"));
@@ -1551,6 +2212,8 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
   window.addEventListener("pointercancel", onPointerCancel, true);
   window.addEventListener("scroll", onScroll, { passive: true, capture: true });
   window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", onWindowBlur);
 
   // A ResizeObserver on the root element catches viewport changes *and*
   // scrollbar appear/disappear, which a bare `resize` listener misses.
@@ -1616,6 +2279,8 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
         capture: true,
       } as EventListenerOptions);
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onWindowBlur);
       window.removeEventListener("resize", scheduleRender);
       resizeObserver?.disconnect();
       guideElements.clear();

@@ -5,6 +5,7 @@ import {
   CodeBlockPre,
 } from "@/components/code-block/code-block";
 import GettingStartedTabs from "@/components/getting-started-tabs";
+import GithubStarGrowthWidget from "@/components/github-star-growth-widget";
 import InteractionReference from "@/components/interaction-reference";
 import TrackableOutboundLink from "@/components/trackable-outbound-link";
 import TryGuideframeButton from "@/components/try-guideframe-button";
@@ -209,6 +210,8 @@ export default function Page() {
           </div>
         </div>
       </section>
+
+      <GithubStarGrowthWidget />
 
       <section className="border-border flex flex-col gap-5 rounded-2xl border p-5 sm:p-6">
         <div className="flex flex-col gap-1">

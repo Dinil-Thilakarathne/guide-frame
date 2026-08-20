@@ -90,7 +90,7 @@ Guides snap to the edges and center of the rendered DOM element under the pointe
 
 ## Geometry inspection
 
-Enable Geometry inspector from the floating panel or press Shift+M. Hover an element to read its rendered width, height, and padding. Click to pin it, then hover another element to compare horizontal and vertical gaps plus alignment deltas. Escape clears the pinned element first and exits inspection on the next press. Inspection blocks pointer activation of page controls while preserving scrolling and hover measurement.
+Enable Geometry inspector from the floating panel or press Shift+M. Hover an element for its rendered size, then click to pin it. Hold Option or Alt for padding, margins, and visual edge-to-edge measurements. On a pinned flex or grid container, Option also reveals direct children and rendered gaps. Add Shift while holding Option for advanced consistency audits, resolved grid tracks, flex axes, overflow, box-model, hierarchy, and responsive snapshot details. Arrow keys navigate the pinned DOM hierarchy. Shift+S captures responsive geometry, Shift+C copies a JSON diagnostic, and Shift+E exports it. Escape clears the pinned element first and exits inspection on the next press. Inspection blocks pointer activation of page controls while preserving scrolling and hover measurement.
 
 ## Persistence and control
 

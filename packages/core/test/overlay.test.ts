@@ -952,9 +952,7 @@ describe("createGuideframe", () => {
       "section.feature",
     );
     expect(shadow()?.querySelector(".gf-inspector-label")?.textContent).toContain("200 × 100");
-    expect(shadow()?.querySelector(".gf-inspector-label")?.textContent).toContain(
-      "padding 16 16 16 16",
-    );
+    expect(shadow()?.querySelector(".gf-inspector-label")?.textContent).not.toContain("padding");
     instance.destroy();
   });
 
@@ -1009,6 +1007,342 @@ describe("createGuideframe", () => {
     expect(comparison?.classList.contains("gf-hidden")).toBe(false);
     expect(comparison?.textContent).toContain("gap x 24 · y 0");
     expect(comparison?.textContent).toContain("align x 124 · y 0");
+    instance.destroy();
+  });
+
+  it("reveals visual measurements and the box model while Alt is held", () => {
+    const first = document.createElement("div");
+    const second = document.createElement("div");
+    document.body.append(first, second);
+    vi.spyOn(first, "getBoundingClientRect").mockReturnValue({
+      x: 20,
+      y: 20,
+      left: 20,
+      top: 20,
+      right: 120,
+      bottom: 70,
+      width: 100,
+      height: 50,
+      toJSON: () => ({}),
+    });
+    vi.spyOn(second, "getBoundingClientRect").mockReturnValue({
+      x: 144,
+      y: 20,
+      left: 144,
+      top: 20,
+      right: 244,
+      bottom: 70,
+      width: 100,
+      height: 50,
+      toJSON: () => ({}),
+    });
+    vi.stubGlobal("getComputedStyle", () => ({
+      paddingTop: "8px",
+      paddingRight: "12px",
+      paddingBottom: "8px",
+      paddingLeft: "12px",
+      marginTop: "4px",
+      marginRight: "4px",
+      marginBottom: "4px",
+      marginLeft: "4px",
+      borderTopWidth: "1px",
+      borderRightWidth: "1px",
+      borderBottomWidth: "1px",
+      borderLeftWidth: "1px",
+    }));
+    let inspected: Element = first;
+    Object.defineProperty(document, "elementsFromPoint", {
+      configurable: true,
+      value: () => [inspected],
+    });
+
+    const instance = createGuideframe();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "m", shiftKey: true }));
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 30, clientY: 30 }));
+    document.body.dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true, clientX: 30, clientY: 30 }),
+    );
+    inspected = second;
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 150, clientY: 30 }));
+
+    expect(shadow()?.querySelector(".gf-inspector-measure-x")?.classList).toContain("gf-hidden");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Alt" }));
+
+    const measurement = shadow()?.querySelector<HTMLElement>(".gf-inspector-measure-x");
+    expect(measurement?.classList.contains("gf-hidden")).toBe(false);
+    expect(measurement?.style.width).toBe("24px");
+    expect(measurement?.textContent).toBe("24");
+    expect(shadow()?.querySelector(".gf-inspector-margin")?.classList.contains("gf-hidden")).toBe(
+      false,
+    );
+    expect(shadow()?.querySelectorAll(".gf-inspector-padding:not(.gf-hidden)")).toHaveLength(4);
+
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Alt" }));
+    expect(measurement?.classList.contains("gf-hidden")).toBe(true);
+    expect(shadow()?.querySelector(".gf-inspector-margin")?.classList.contains("gf-hidden")).toBe(
+      true,
+    );
+    instance.destroy();
+  });
+
+  it("identifies flex layout and visualizes rendered child gaps", () => {
+    const container = document.createElement("section");
+    const first = document.createElement("div");
+    const second = document.createElement("div");
+    container.append(first, second);
+    document.body.append(container);
+    vi.spyOn(container, "getBoundingClientRect").mockReturnValue({
+      x: 20,
+      y: 20,
+      left: 20,
+      top: 20,
+      right: 236,
+      bottom: 120,
+      width: 216,
+      height: 100,
+      toJSON: () => ({}),
+    });
+    vi.spyOn(first, "getBoundingClientRect").mockReturnValue({
+      x: 20,
+      y: 20,
+      left: 20,
+      top: 20,
+      right: 120,
+      bottom: 120,
+      width: 100,
+      height: 100,
+      toJSON: () => ({}),
+    });
+    vi.spyOn(second, "getBoundingClientRect").mockReturnValue({
+      x: 136,
+      y: 20,
+      left: 136,
+      top: 20,
+      right: 236,
+      bottom: 120,
+      width: 100,
+      height: 100,
+      toJSON: () => ({}),
+    });
+    vi.stubGlobal("getComputedStyle", (element: Element) =>
+      element === container
+        ? {
+            display: "flex",
+            flexDirection: "row",
+            rowGap: "8px",
+            columnGap: "16px",
+            alignItems: "stretch",
+            justifyContent: "space-between",
+          }
+        : { display: "block" },
+    );
+    Object.defineProperty(document, "elementsFromPoint", {
+      configurable: true,
+      value: () => [container],
+    });
+
+    const instance = createGuideframe();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "m", shiftKey: true }));
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 30, clientY: 30 }));
+    document.body.dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true, clientX: 30, clientY: 30 }),
+    );
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Alt" }));
+
+    expect(shadow()?.querySelector(".gf-inspector-label")?.textContent).toContain(
+      "flex row · row 8 · column 16 · justify space-between",
+    );
+    expect(shadow()?.querySelectorAll(".gf-inspector-layout-child")).toHaveLength(2);
+    const gap = shadow()?.querySelector<HTMLElement>(".gf-inspector-layout-gap-x");
+    expect(gap?.style.width).toBe("16px");
+    expect(gap?.textContent).toBe("16");
+    instance.destroy();
+  });
+
+  it("visualizes grid row and column gaps between adjacent children", () => {
+    const container = document.createElement("section");
+    const children = Array.from({ length: 4 }, () => document.createElement("div"));
+    container.append(...children);
+    document.body.append(container);
+    vi.spyOn(container, "getBoundingClientRect").mockReturnValue({
+      x: 20,
+      y: 20,
+      left: 20,
+      top: 20,
+      right: 232,
+      bottom: 220,
+      width: 212,
+      height: 200,
+      toJSON: () => ({}),
+    });
+    const rects = [
+      [20, 108, 120, 158],
+      [132, 108, 232, 158],
+      [20, 170, 120, 220],
+      [132, 170, 232, 220],
+    ];
+    children.forEach((child, index) => {
+      const [left, top, right, bottom] = rects[index];
+      vi.spyOn(child, "getBoundingClientRect").mockReturnValue({
+        x: left,
+        y: top,
+        left,
+        top,
+        right,
+        bottom,
+        width: right - left,
+        height: bottom - top,
+        toJSON: () => ({}),
+      });
+    });
+    vi.stubGlobal("getComputedStyle", (element: Element) =>
+      element === container
+        ? {
+            display: "grid",
+            rowGap: "12px",
+            columnGap: "12px",
+            alignItems: "stretch",
+            justifyContent: "normal",
+            alignContent: "end",
+            gridTemplateColumns: "100px 100px",
+            gridTemplateRows: "50px 50px",
+          }
+        : { display: "block" },
+    );
+    Object.defineProperty(document, "elementsFromPoint", {
+      configurable: true,
+      value: () => [container],
+    });
+
+    const instance = createGuideframe();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "m", shiftKey: true }));
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 30, clientY: 30 }));
+    document.body.dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true, clientX: 30, clientY: 30 }),
+    );
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Alt" }));
+
+    expect(shadow()?.querySelector(".gf-inspector-label")?.textContent).toContain(
+      "grid · gap 12 · content end",
+    );
+    expect(shadow()?.querySelectorAll(".gf-inspector-layout-child")).toHaveLength(4);
+    expect(shadow()?.querySelectorAll(".gf-inspector-layout-gap-x")).toHaveLength(2);
+    expect(shadow()?.querySelectorAll(".gf-inspector-layout-gap-y")).toHaveLength(2);
+    expect(shadow()?.querySelectorAll(".gf-inspector-layout-track")).toHaveLength(0);
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift" }));
+    expect(shadow()?.querySelectorAll(".gf-inspector-layout-track")).toHaveLength(4);
+    expect(shadow()?.querySelector<HTMLElement>(".gf-inspector-layout-track-y")?.style.top).toBe(
+      "108px",
+    );
+    instance.destroy();
+  });
+
+  it("navigates the pinned DOM hierarchy with arrow keys", () => {
+    const parent = document.createElement("section");
+    parent.className = "parent";
+    const first = document.createElement("div");
+    first.className = "first";
+    const second = document.createElement("div");
+    second.className = "second";
+    parent.append(first, second);
+    document.body.append(parent);
+    for (const element of [parent, first, second]) {
+      vi.spyOn(element, "getBoundingClientRect").mockReturnValue({
+        x: 20,
+        y: 20,
+        left: 20,
+        top: 20,
+        right: 120,
+        bottom: 70,
+        width: 100,
+        height: 50,
+        toJSON: () => ({}),
+      });
+    }
+    Object.defineProperty(document, "elementsFromPoint", {
+      configurable: true,
+      value: () => [first],
+    });
+
+    const instance = createGuideframe();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "m", shiftKey: true }));
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 30, clientY: 30 }));
+    document.body.dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true, clientX: 30, clientY: 30 }),
+    );
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    expect(shadow()?.querySelector(".gf-inspector-label")?.textContent).toContain("div.second");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp" }));
+    expect(shadow()?.querySelector(".gf-inspector-label")?.textContent).toContain("section.parent");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" }));
+    expect(shadow()?.querySelector(".gf-inspector-label")?.textContent).toContain("div.first");
+    instance.destroy();
+  });
+
+  it("diagnoses sibling spacing sources and captures responsive geometry", () => {
+    const parent = document.createElement("section");
+    const first = document.createElement("div");
+    const second = document.createElement("div");
+    parent.append(first, second);
+    document.body.append(parent);
+    vi.spyOn(first, "getBoundingClientRect").mockReturnValue({
+      x: 20,
+      y: 20,
+      left: 20,
+      top: 20,
+      right: 120,
+      bottom: 70,
+      width: 100,
+      height: 50,
+      toJSON: () => ({}),
+    });
+    vi.spyOn(second, "getBoundingClientRect").mockReturnValue({
+      x: 152,
+      y: 20,
+      left: 152,
+      top: 20,
+      right: 252,
+      bottom: 70,
+      width: 100,
+      height: 50,
+      toJSON: () => ({}),
+    });
+    vi.stubGlobal("getComputedStyle", (element: Element) => ({
+      display: element === parent ? "flex" : "block",
+      flexDirection: "row",
+      rowGap: "0px",
+      columnGap: element === parent ? "24px" : "0px",
+      marginLeft: element === second ? "8px" : "0px",
+      marginRight: "0px",
+      marginTop: "0px",
+      marginBottom: "0px",
+    }));
+    let inspected: Element = first;
+    Object.defineProperty(document, "elementsFromPoint", {
+      configurable: true,
+      value: () => [inspected],
+    });
+
+    const instance = createGuideframe();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "m", shiftKey: true }));
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 30, clientY: 30 }));
+    document.body.dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true, clientX: 30, clientY: 30 }),
+    );
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Alt" }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", shiftKey: true }));
+    inspected = second;
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 160, clientY: 30 }));
+
+    expect(shadow()?.querySelector(".gf-inspector-distance")?.textContent).toContain(
+      "source x · CSS gap 24 · margins 8",
+    );
+    inspected = first;
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 30, clientY: 30 }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift" }));
+    expect(shadow()?.querySelector(".gf-inspector-label")?.textContent).toContain(
+      "snapshot 1440px · Δ size 0 × 0",
+    );
     instance.destroy();
   });
 

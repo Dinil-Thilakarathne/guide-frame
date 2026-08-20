@@ -77,8 +77,15 @@ Guides persist per route in `localStorage`. See the
 Open the floating control panel with
 <kbd>⌘</kbd>/<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd>, then enable **Geometry
 inspector**. Hover an element to read its rendered dimensions and padding. Click
-to pin it, then hover another element to compare gaps and alignment. Press
-<kbd>Esc</kbd> to clear the pinned element, then again to exit. Page clicks are
+to pin it, then hover another element to compare gaps and alignment. Hold
+<kbd>Option</kbd> or <kbd>Alt</kbd> to reveal the box model and visual measurement
+lines. Pinned flex and grid containers also reveal direct-child outlines and
+rendered gaps. Add <kbd>Shift</kbd> for advanced consistency, axes, tracks,
+overflow, and hierarchy details. Arrow keys
+navigate the pinned DOM hierarchy. Use <kbd>Shift</kbd>+<kbd>S</kbd> for a responsive
+snapshot, <kbd>Shift</kbd>+<kbd>C</kbd> to copy diagnostics, and
+<kbd>Shift</kbd>+<kbd>E</kbd> to export JSON. Press <kbd>Esc</kbd> to clear the pinned
+element, then again to exit. Page clicks are
 paused while inspection is active, so buttons and links cannot be triggered by
 measurement clicks.
 

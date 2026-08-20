@@ -12,3 +12,8 @@ coverage
 .turbo
 .code-review-graph
 .claude/settings.local.json
+
+
+# remotion
+product-launch-video/
+.editorconfig

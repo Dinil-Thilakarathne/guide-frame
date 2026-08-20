@@ -50,8 +50,11 @@ const guideframe = createGuideframe({ rulers: true });
   layer and snapping mode without memorising shortcuts, with a collapsed
   Clear… menu for selected, horizontal, vertical, or all guides.
 - **Geometry inspector** — hover rendered elements for exact dimensions and
-  padding, then pin one to compare gaps and alignment with another. Page
-  interactions pause during inspection, preventing accidental activation.
+  padding, then pin one to compare gaps and alignment with another. Hold
+  <kbd>Option</kbd> or <kbd>Alt</kbd> for box-model bounds and visual measurement
+  lines, including direct-child gaps for pinned flex and grid containers. Add
+  <kbd>Shift</kbd> for advanced tracks, axes, and audits. Page interactions pause
+  during inspection, preventing accidental activation.
 
 Keyboard: <kbd>⌘</kbd>/<kbd>Ctrl</kbd>+<kbd>G</kbd> toggles the overlay,
 <kbd>⌘</kbd>/<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> opens the control panel,

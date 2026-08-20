@@ -134,8 +134,19 @@ your real rendered DOM, not to design-file objects.
 Enable **Geometry inspector** in the floating panel or press
 <kbd>Shift</kbd>+<kbd>M</kbd>. Hover an element to see its rendered dimensions and
 padding. Click to pin it, then hover another element to compare horizontal and
-vertical gaps plus left/top alignment deltas. Press <kbd>Esc</kbd> to clear the
-pinned element, then press it again to exit. While inspection is active,
+vertical gaps plus left/top alignment deltas. Hold <kbd>Option</kbd> or
+<kbd>Alt</kbd> to reveal padding and margin bounds plus edge-to-edge measurement
+lines between the pinned and hovered elements. When the pinned element is a flex
+or grid container, this view outlines its direct children and rendered gaps.
+Add <kbd>Shift</kbd> while holding <kbd>Option</kbd>/<kbd>Alt</kbd> for advanced
+diagnostics: resolved grid tracks, flex axes, consistency audits, overflow, box
+sizing, borders, hierarchy, and responsive snapshot deltas.
+
+With an element pinned, use the arrow keys to move to its parent, first child, or
+adjacent siblings. <kbd>Shift</kbd>+<kbd>S</kbd> captures its current geometry for
+comparison after resizing. <kbd>Shift</kbd>+<kbd>C</kbd> copies a JSON diagnostic,
+and <kbd>Shift</kbd>+<kbd>E</kbd> exports it. Press <kbd>Esc</kbd> to clear the pinned
+element, then press it again to exit. While inspection is active,
 GuideFrame pauses page clicks and pointer activation so inspecting a button or
 link cannot trigger it; scrolling and hover inspection remain available.
 

@@ -31,6 +31,11 @@ const inspectorActions = [
   "Enable Geometry inspector from the panel, or press Shift + M.",
   "Hover a component to read its rendered width, height, and padding.",
   "Click a component to pin it, then hover another to compare gaps and alignment.",
+  "Hold Option or Alt for box spacing and visual distance lines.",
+  "On a pinned flex or grid container, Option reveals direct children and rendered gaps.",
+  "Add Shift while holding Option for advanced tracks, axes, audits, overflow, and hierarchy details.",
+  "Use Arrow keys to navigate parents, children, and siblings after pinning.",
+  "Use Shift + S for a responsive snapshot, Shift + C to copy, or Shift + E to export JSON.",
   "Press Esc to clear the pinned component, then again to exit inspection.",
 ];
 

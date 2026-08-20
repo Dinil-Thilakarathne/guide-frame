@@ -23,7 +23,9 @@ function App() {
         <h1>A full-screen surface for testing rulers and guides.</h1>
         <p className="intro">
           Drag from either ruler, Option-drag a guide to duplicate it, Shift-drag across the page to
-          select several, use the arrow keys to nudge them, and press Shift+Z to undo.
+          select several, use the arrow keys to nudge them, and press Shift+Z to undo. Press Shift+M
+          for geometry inspection, click to pin, then hold Option over the cards grid to inspect its
+          child gaps. Add Shift for advanced tracks and spacing consistency.
         </p>
       </header>
 
