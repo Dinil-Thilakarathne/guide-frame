@@ -3,6 +3,7 @@ import GettingStartedTabs from "@/components/getting-started-tabs";
 import GridToggleButton from "@/components/grid-toggle-button";
 import InstallCommand from "@/components/install-command";
 import InteractionReference from "@/components/interaction-reference";
+import LaunchFilm from "@/components/launch-film";
 import PageDemo from "@/components/page-demo";
 import TrackableOutboundLink from "@/components/trackable-outbound-link";
 
@@ -116,6 +117,12 @@ export default function Page() {
               <InstallCommand section="hero" />
             </div>
           </section>
+
+          <div className="page-grid">
+            <div className="col-span-full">
+              <LaunchFilm />
+            </div>
+          </div>
 
           <section className="flex flex-col gap-8" aria-labelledby="demo-title">
             <div className="page-grid">
