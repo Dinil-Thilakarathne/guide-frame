@@ -1,4 +1,4 @@
-const FALLBACK_SITE_URL = "https://sona-clean.vercel.app";
+const FALLBACK_SITE_URL = "https://guideframe.dinil.app";
 
 function withProtocol(value: string) {
   return value.startsWith("http://") || value.startsWith("https://")

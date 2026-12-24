@@ -32,6 +32,7 @@ npm install @guideframe/core
 - Guides snap to rendered DOM elements, grid columns, and other guides.
 - The overlay supports duplication, marquee selection, grouped deletion, keyboard nudging, undo, and per-route persistence.
 - Geometry inspection measures dimensions, padding, gaps, and alignment without activating inspected page controls.
+- The built-in toolbar includes annotation mode: click an element, write a note, and copy all notes for the page as a Markdown handoff with CSS selectors, sizes, and React component names when available.
 - Production disabling depends on a build environment that exposes `NODE_ENV=production`; use `forceVisibleInProduction` only for intentional production demos.
 
 ## Optional

@@ -3,7 +3,7 @@ import { Geist } from "next/font/google";
 import { fontSatoshi, HelveticaNeue } from "@/fonts";
 import { getAbsoluteUrl, getSiteUrl } from "@/lib/site";
 import "./globals.css";
-import GuideframeClient from "../components/common/guideframe-client";
+import { GuideframeProvider } from "@/components/guideframe-provider";
 import { PostHogProvider } from "./providers";
 
 const geistSans = Geist({
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     template: "%s | GuideFrame",
   },
   description:
-    "Add Figma-style layout grids, rulers, snapping guides, and DOM geometry inspection to React or any browser-based app.",
+    "Add Figma-style layout grids, rulers, snapping guides, DOM measurements, and annotations to React or any browser-based app.",
   applicationName: "GuideFrame",
   keywords: [
     "GuideFrame",
@@ -138,8 +138,7 @@ export default function RootLayout({
       </head>
       <body className="">
         <PostHogProvider>
-          <GuideframeClient />
-          {children}
+          <GuideframeProvider>{children}</GuideframeProvider>
         </PostHogProvider>
       </body>
     </html>
