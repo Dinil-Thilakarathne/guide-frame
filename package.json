@@ -1,7 +1,7 @@
 {
   "name": "guide-frame",
   "private": true,
-  "version": "0.2.0-beta.6",
+  "version": "0.3.0",
   "packageManager": "npm@11.9.0",
   "workspaces": [
     "packages/*",
@@ -14,9 +14,9 @@
     "format": "biome format --write packages examples package.json tsconfig.base.json biome.json",
     "format:check": "biome format packages examples package.json tsconfig.base.json biome.json",
     "lint": "biome lint packages examples package.json tsconfig.base.json biome.json",
-    "publish:beta": "npm run build --workspace @guideframe/core && npm run build --workspace @guideframe/react && npm publish --workspace @guideframe/core --tag beta && npm publish --workspace @guideframe/react --tag beta",
     "test": "npm run test --workspace @guideframe/core && npm run test --workspace @guideframe/react",
-    "type-check": "npm run typecheck --workspace @guideframe/core && npm run typecheck --workspace @guideframe/react && npm run typecheck --workspace guideframe-demo"
+    "type-check": "npm run typecheck --workspace @guideframe/core && npm run typecheck --workspace @guideframe/react && npm run typecheck --workspace guideframe-demo",
+    "publish:stable": "npm run build --workspace @guideframe/core && npm run build --workspace @guideframe/react && npm publish --workspace @guideframe/core --tag latest && npm publish --workspace @guideframe/react --tag latest"
   },
   "keywords": [
     "design-engineering",

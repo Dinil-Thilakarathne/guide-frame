@@ -89,6 +89,21 @@ element, then again to exit. Page clicks are
 paused while inspection is active, so buttons and links cannot be triggered by
 measurement clicks.
 
+The built-in toolbar stays at the bottom right. Choose **Annotate**, then click
+an element to open a target-anchored note composer. The toolbar also toggles the
+grid, rulers, guides, and geometry inspector, with **More** opening the control
+panel. Use the arrow at its right edge to collapse it to a single button; the
+choice is remembered in this browser. Set `toolbar={false}` to hide it. Issues persist in localStorage for the
+current pathname. Review them from the toolbar, remove notes individually or
+use **Remove all** after confirmation, or choose **Copy** to create a Markdown handoff. The
+capture includes geometry, viewport evidence, and a unique DOM selector. In
+React development builds, GuideFrame adds component ancestry when the renderer
+exposes it. Source locations are best effort: React 19 does not expose the old
+Fiber `_debugSource` field, so exact locations require a `data-source` or
+`data-component-source` attribute from a development transform. Production
+builds may omit component names or minify them. GuideFrame does not capture
+visible text, form values, or page HTML.
+
 ## Scoping to a container
 
 ```tsx
@@ -113,7 +128,18 @@ element exists. A scoped overlay stores guides relative to the container.
 component:
 
 ```tsx
-const { visible, guides, setVisible, clearGuides } = useGuideframe({ rulers: true });
+const {
+  visible,
+  guides,
+  setVisible,
+  setRulersVisible,
+  setGuidesVisible,
+  setInspectorEnabled,
+  setAnnotationEnabled,
+  setSnapOptions,
+  registerInteractiveElement,
+  clearGuides,
+} = useGuideframe({ rulers: true });
 ```
 
 ## Beta testing

@@ -3,23 +3,21 @@
   background: #edf1f4;
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
 }
 
 * {
   box-sizing: border-box;
 }
-
 html,
 body,
 #root {
   min-height: 100%;
   margin: 0;
 }
-
 body {
   min-width: 320px;
 }
-
 h1,
 h2,
 p {
@@ -33,15 +31,13 @@ p {
   align-content: center;
   gap: clamp(48px, 8vw, 104px);
   margin: 0 auto;
-  padding: clamp(72px, 10vw, 144px) clamp(16px, 4vw, 32px) 64px;
+  padding: clamp(72px, 10vw, 144px) clamp(16px, 4vw, 32px) 144px;
 }
-
 .hero {
   display: grid;
   gap: 20px;
   max-width: 880px;
 }
-
 .eyebrow {
   color: #647282;
   font-size: 11px;
@@ -49,7 +45,6 @@ p {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-
 .hero h1 {
   max-width: 13ch;
   font-size: clamp(48px, 7vw, 92px);
@@ -57,20 +52,17 @@ p {
   letter-spacing: -0.055em;
   line-height: 0.98;
 }
-
 .intro {
   max-width: 62ch;
   color: #556474;
   font-size: clamp(16px, 2vw, 19px);
   line-height: 1.6;
 }
-
 .cards {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 24px;
 }
-
 .card {
   min-height: 220px;
   display: grid;
@@ -83,48 +75,36 @@ p {
   background: rgba(255, 255, 255, 0.74);
   box-shadow: 0 18px 48px rgba(23, 32, 42, 0.07);
 }
-
 .card-wide {
   grid-column: span 8;
   color: #fff;
   background: #17202a;
 }
-
 .card span {
   color: #ec4899;
   font-size: 12px;
   font-weight: 800;
 }
-
 .card h2 {
   font-size: 21px;
   letter-spacing: -0.025em;
 }
-
 .card p {
   color: #647282;
   line-height: 1.55;
 }
-
 .card-wide p {
   color: rgba(255, 255, 255, 0.68);
 }
 
 @media (max-width: 720px) {
   .demo-page {
-    align-content: start;
     gap: 56px;
+    padding-top: 72px;
   }
-
-  .hero h1 {
-    font-size: clamp(44px, 14vw, 68px);
-  }
-
   .cards {
     grid-template-columns: 1fr;
-    gap: 16px;
   }
-
   .card,
   .card-wide {
     grid-column: auto;

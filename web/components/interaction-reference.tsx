@@ -39,6 +39,13 @@ const inspectorActions = [
   "Press Esc to clear the pinned component, then again to exit inspection.",
 ];
 
+const annotationActions = [
+  "Choose Annotate in the toolbar, then click an element to write a note.",
+  "Press Enter to save the note, or Shift + Enter for a new line.",
+  "Open Issues to review notes, remove one, or remove them all.",
+  "Choose Copy to put every note for this page on your clipboard as Markdown.",
+];
+
 function ReferenceItem({
   value,
   title,
@@ -91,6 +98,16 @@ export default function InteractionReference() {
       <ReferenceItem value="inspector" title="Geometry inspection">
         <ul className="flex flex-col gap-2">
           {inspectorActions.map((action) => (
+            <li key={action} className="leading-6">
+              {action}
+            </li>
+          ))}
+        </ul>
+      </ReferenceItem>
+
+      <ReferenceItem value="annotations" title="Annotations">
+        <ul className="flex flex-col gap-2">
+          {annotationActions.map((action) => (
             <li key={action} className="leading-6">
               {action}
             </li>

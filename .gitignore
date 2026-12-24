@@ -17,3 +17,4 @@ coverage
 # remotion
 product-launch-video/
 .editorconfig
+.vercel

@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { createGuideframe } from "@guideframe/core";
 import type { GuideframeInstance } from "@guideframe/core";
 import type { GuideframeGridProps } from "./types";
+import { withReactElementContext } from "./react-element-context";
 
 /**
  * Renders nothing on the server and nothing into the React tree. The overlay is
@@ -20,7 +21,7 @@ export function GuideframeGrid(props: GuideframeGridProps) {
   propsRef.current = props;
 
   useEffect(() => {
-    const instance = createGuideframe(propsRef.current);
+    const instance = createGuideframe(withReactElementContext(propsRef.current));
     instanceRef.current = instance;
     return () => {
       instance.destroy();
@@ -31,7 +32,7 @@ export function GuideframeGrid(props: GuideframeGridProps) {
   // Options are plain data plus callbacks; pushing them on every render keeps
   // the overlay in sync without asking callers to memoise object literals.
   useEffect(() => {
-    instanceRef.current?.update(propsRef.current);
+    instanceRef.current?.update(withReactElementContext(propsRef.current));
   });
 
   return null;

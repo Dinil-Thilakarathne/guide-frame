@@ -1,254 +1,260 @@
-import {
-  CodeBlock,
-  CodeBlockCode,
-  CodeBlockHeader,
-  CodeBlockPre,
-} from "@/components/code-block/code-block";
+import { AlignDiagram, MeasureDiagram } from "@/components/feature-diagrams";
 import GettingStartedTabs from "@/components/getting-started-tabs";
-import GithubStarGrowthWidget from "@/components/github-star-growth-widget";
+import GridToggleButton from "@/components/grid-toggle-button";
+import InstallCommand from "@/components/install-command";
 import InteractionReference from "@/components/interaction-reference";
+import PageDemo from "@/components/page-demo";
 import TrackableOutboundLink from "@/components/trackable-outbound-link";
-import TryGuideframeButton from "@/components/try-guideframe-button";
 
-const installCommand = "npm install @guideframe/react";
-const outcomes = [
+const repositoryUrl = "https://github.com/Dinil-Thilakarathne/guide-frame";
+
+const handoff = `# GuideFrame review: /
+
+## GF-001 · gf-my1arb2a-2
+Request: Keep this heading to two lines on tablets.
+Target: h1
+Selector: h1
+Observed: 929.3 × 146.9 CSS px · 1280 × 800 viewport
+Viewport: 1280 × 800 CSS px at 1×
+
+## GF-002 · gf-my1arbm8-3
+Request: Align the top of this heading with the tabs.
+Target: h2
+Selector: section#setup > div:nth-of-type(1) > h2
+Observed: 357.3 × 90 CSS px · 1280 × 800 viewport
+Viewport: 1280 × 800 CSS px at 1×
+
+Verify each change in the running UI at the recorded viewport.`;
+
+const boundaries = [
   {
-    title: "Align",
+    title: "Your styles",
     description:
-      "Place snapping guides against the real edges and column boundaries in your rendered app.",
+      "The overlay lives in a shadow root. Your CSS can’t change it, and it can’t shift your layout.",
   },
   {
-    title: "Measure",
+    title: "Your production build",
     description:
-      "Read dimensions, padding, gaps, and alignment without leaving the browser.",
+      "It stays off when NODE_ENV is production, unless you ask for it as this page does.",
   },
   {
-    title: "Compare",
+    title: "Your data",
     description:
-      "Pin one component and compare it with another using exact DOM geometry.",
+      "Guides and notes stay in this browser’s local storage. Notes never record page text, form values, or HTML.",
   },
-];
-
-const coverageItems = [
-  "Layout grid overlay",
-  "Rulers with document-space ticks",
-  "Draggable guides",
-  "Snapping to element edges",
-  "Geometry inspection and comparison",
-  "Floating control panel",
-  "Per-route guide persistence",
-  "Container-scoped overlays",
-  "React and Next.js",
-  "Svelte, Vue, and vanilla JS",
-];
-
-const packagePoints = [
-  "Designed for design engineering workflows that need a visual grid while building interfaces.",
-  "Keeps the interface lightweight and unobtrusive so the grid stays useful instead of distracting.",
-  "Renders inside a shadow root, so your CSS cannot affect the overlay and the overlay cannot affect your layout.",
-  "Client-only by design, with production rendering disabled by default in supported build environments.",
 ];
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="text-foreground-main text-xl leading-normal font-semibold">
+    <h2 className="text-foreground-main font-helvetica-neue text-3xl leading-tight tracking-[-0.03em] text-balance md:text-4xl">
       {children}
     </h2>
   );
 }
 
-function InlineLink({
+function HeaderLink({
   href,
+  label,
   children,
-  analyticsLabel,
 }: {
   href: string;
+  label: string;
   children: React.ReactNode;
-  analyticsLabel: string;
 }) {
   return (
     <TrackableOutboundLink
       href={href}
-      analyticsLabel={analyticsLabel}
-      className="text-foreground-main/80 hover:text-foreground-main inline-flex w-fit font-medium transition-colors duration-300"
+      analyticsLabel={label}
+      className="hover:text-foreground-main focus-ring rounded transition-colors"
     >
-      <span className="border-foreground-main/20 hover:border-foreground-main/60 border-b transition-colors duration-300">
-        {children}
-      </span>
+      {children}
     </TrackableOutboundLink>
   );
 }
 
 export default function Page() {
   return (
-    <div className="flex flex-col gap-20 pb-16">
-      <section className="flex min-h-[70svh] flex-col justify-center gap-8 py-8 sm:py-12">
-        <div className="flex flex-col gap-1">
-          <p className="text-foreground-main/70 text-xs font-medium tracking-[0.18em] uppercase">
-            Interactive browser overlay
+    <>
+      <header className="page-grid pt-8">
+        <div className="col-span-full flex items-center justify-between gap-6">
+          <p className="text-foreground-main font-helvetica-neue text-lg font-medium tracking-tight">
+            GuideFrame
           </p>
-          <div className="flex flex-col gap-2">
-            <h1 className="text-foreground-main font-helvetica-neue text-4xl leading-none tracking-[-0.04em] sm:text-5xl">
-              GuideFrame
-            </h1>
-            <p className="text-foreground-main max-w-xl text-xl leading-relaxed sm:text-2xl">
-              Figma-style layout grids, rulers, and guides for your running app.
-            </p>
-          </div>
-        </div>
-
-        <p className="max-w-xl text-pretty leading-7">
-          Check spacing and alignment against the real rendered DOM instead of
-          moving back and forth between your browser and static mocks.
-        </p>
-
-        <div className="border-border bg-background flex flex-col gap-5 rounded-2xl border p-5 sm:p-6">
-          <div className="flex flex-col gap-1">
-            <p className="text-foreground-main font-medium">
-              This page is the demo.
-            </p>
-            <p className="max-w-lg text-sm leading-6">
-              Turn on GuideFrame, drag a guide from either ruler, then try
-              duplicating and selecting guides together.
-            </p>
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <TryGuideframeButton />
-            <p className="text-sm">
-              or press{" "}
-              <kbd className="text-foreground-main font-mono">⌘ / Ctrl + G</kbd>
-            </p>
-          </div>
-          <ol className="grid gap-2 text-sm sm:grid-cols-3">
-            <li>
-              <span className="text-foreground-main font-medium">1.</span> Place
-              a guide
-            </li>
-            <li>
-              <span className="text-foreground-main font-medium">2.</span>{" "}
-              Option-drag to duplicate
-            </li>
-            <li>
-              <span className="text-foreground-main font-medium">3.</span>{" "}
-              Shift-drag to select
-            </li>
-          </ol>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-          <InlineLink
-            href="https://github.com/Dinil-Thilakarathne/guide-frame"
-            analyticsLabel="github"
-          >
-            GitHub
-          </InlineLink>
-          <InlineLink
-            href="https://www.npmjs.com/package/@guideframe/react"
-            analyticsLabel="npm"
-          >
-            npm
-          </InlineLink>
-          <InlineLink
-            href="https://www.npmjs.com/package/@guideframe/core"
-            analyticsLabel="npm_core"
-          >
-            @guideframe/core
-          </InlineLink>
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-4">
-        <SectionHeading>Built for the browser</SectionHeading>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {outcomes.map((outcome) => (
-            <article
-              key={outcome.title}
-              className="border-border rounded-2xl border p-4"
+          <nav aria-label="Main" className="flex gap-5 text-sm">
+            <a
+              href="#setup"
+              className="hover:text-foreground-main focus-ring rounded transition-colors"
             >
-              <h3 className="text-foreground-main font-medium">
-                {outcome.title}
-              </h3>
-              <p className="mt-2 text-sm leading-6">{outcome.description}</p>
-            </article>
-          ))}
+              Setup
+            </a>
+            <a
+              href="#shortcuts"
+              className="hover:text-foreground-main focus-ring rounded transition-colors"
+            >
+              Shortcuts
+            </a>
+            <HeaderLink href={repositoryUrl} label="github">
+              GitHub
+            </HeaderLink>
+          </nav>
         </div>
-      </section>
+      </header>
 
-      <section className="flex flex-col gap-4">
-        <SectionHeading>Get started</SectionHeading>
-        <GettingStartedTabs />
-      </section>
+      <main className="flex flex-col gap-28 pt-16 pb-24 md:gap-40 md:pt-24">
+        <div className="flex flex-col gap-14 md:gap-20">
+          <section className="page-grid gap-y-8">
+            <h1 className="text-foreground-main font-helvetica-neue col-span-full text-[2.625rem] leading-[1.02] tracking-[-0.045em] text-balance sm:text-6xl lg:col-span-10 lg:text-7xl">
+              Layout grids, rulers and guides for your running app
+            </h1>
+            <p className="col-span-full max-w-[56ch] text-lg leading-8 text-pretty md:col-span-6 lg:col-span-7">
+              GuideFrame draws over the real page, so you can check spacing
+              where it actually renders. Measure what’s off, leave a note on it,
+              and hand the fix to a teammate or a coding agent.
+            </p>
+            <div className="col-span-full flex flex-col gap-3 sm:flex-row sm:items-center">
+              <GridToggleButton />
+              <InstallCommand section="hero" />
+            </div>
+          </section>
 
-      <section className="flex flex-col gap-4">
-        <SectionHeading>What it covers</SectionHeading>
-        <div>
-          <div className="flex flex-wrap gap-2">
-            {coverageItems.map((target) => (
-              <span
-                key={target}
-                className="border-border text-foreground-main rounded-full border px-3 py-1 text-sm"
+          <section className="flex flex-col gap-8" aria-labelledby="demo-title">
+            <div className="page-grid">
+              <div className="col-span-full flex flex-col gap-3 md:col-span-6 lg:col-span-7">
+                <h2
+                  id="demo-title"
+                  className="text-foreground-main font-helvetica-neue text-3xl leading-tight tracking-[-0.03em] md:text-4xl"
+                >
+                  Try it on this page
+                </h2>
+                <p className="max-w-[56ch] leading-7 text-pretty">
+                  GuideFrame is already running here, set to the same 12 columns
+                  this page is built on.
+                </p>
+              </div>
+            </div>
+            <PageDemo />
+          </section>
+        </div>
+
+        <section className="page-grid gap-y-12">
+          <div className="col-span-full flex flex-col gap-5 lg:col-span-7">
+            <div className="border-border overflow-hidden rounded-2xl border">
+              <AlignDiagram />
+            </div>
+            <div className="flex flex-col gap-2">
+              <h2 className="text-foreground-main text-xl font-medium">
+                Line things up
+              </h2>
+              <p className="max-w-[52ch] leading-7">
+                Drag guides from the rulers. They snap to element edges, grid
+                columns and each other, and they’re still there after a reload.
+              </p>
+            </div>
+          </div>
+          <div className="col-span-full flex flex-col gap-5 lg:col-span-5">
+            <div className="border-border overflow-hidden rounded-2xl border">
+              <MeasureDiagram />
+            </div>
+            <div className="flex flex-col gap-2">
+              <h2 className="text-foreground-main text-xl font-medium">
+                Read the real numbers
+              </h2>
+              <p className="max-w-[52ch] leading-7">
+                Point at an element for its size and padding. Pin it to compare
+                its gaps and edges with anything else.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="page-grid items-center gap-y-10">
+          <div className="col-span-full flex flex-col gap-4 lg:col-span-5">
+            <SectionHeading>Point at the problem, copy the fix</SectionHeading>
+            <p className="max-w-[48ch] leading-7">
+              Click an element and write what should change. GuideFrame adds the
+              selector, the measured size and the viewport. In React development
+              builds, it adds the component names too.
+            </p>
+            <p className="max-w-[48ch] leading-7">
+              Copy gives you Markdown that you can paste into an issue, a pull
+              request or a coding agent.
+            </p>
+          </div>
+          <figure className="col-span-full min-w-0 overflow-hidden rounded-2xl bg-[#1c1c1f] lg:col-span-7">
+            <figcaption className="border-b border-white/10 px-5 py-3 text-sm text-white/70">
+              Two notes taken on this page, without the component names
+            </figcaption>
+            <pre className="overflow-x-auto p-5 font-mono text-[13px] leading-6 whitespace-pre-wrap text-white/90">
+              {handoff}
+            </pre>
+          </figure>
+        </section>
+
+        <section id="setup" className="page-grid scroll-mt-10 gap-y-8">
+          <div className="col-span-full flex flex-col gap-4 lg:col-span-4">
+            <SectionHeading>Add it once, near the root</SectionHeading>
+            <p className="max-w-[44ch] leading-7">
+              Use the React package for React and Next.js. The core package
+              works with Svelte, Vue, Astro or plain JavaScript.
+            </p>
+          </div>
+          <div className="col-span-full min-w-0 lg:col-span-7 lg:col-start-6">
+            <GettingStartedTabs />
+          </div>
+        </section>
+
+        <section className="page-grid gap-y-8">
+          <div className="col-span-full lg:col-span-4">
+            <SectionHeading>What it leaves alone</SectionHeading>
+          </div>
+          <dl className="col-span-full flex flex-col lg:col-span-7 lg:col-start-6">
+            {boundaries.map((boundary) => (
+              <div
+                key={boundary.title}
+                className="border-border grid gap-1 border-t py-5 md:grid-cols-[12rem_1fr] md:gap-6"
               >
-                {target}
-              </span>
+                <dt className="text-foreground-main font-medium">
+                  {boundary.title}
+                </dt>
+                <dd className="leading-7">{boundary.description}</dd>
+              </div>
             ))}
+          </dl>
+        </section>
+
+        <section id="shortcuts" className="page-grid scroll-mt-10 gap-y-8">
+          <div className="col-span-full lg:col-span-4">
+            <SectionHeading>Shortcuts and gestures</SectionHeading>
           </div>
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-4">
-        <SectionHeading>Interaction reference</SectionHeading>
-        <InteractionReference />
-      </section>
-
-      <section className="flex flex-col gap-4">
-        <SectionHeading>Technical guarantees</SectionHeading>
-        <div>
-          <div className="flex flex-col gap-2">
-            {packagePoints.map((point) => (
-              <p key={point}>{point}</p>
-            ))}
+          <div className="col-span-full lg:col-span-7 lg:col-start-6">
+            <InteractionReference />
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
-      <GithubStarGrowthWidget />
-
-      <section className="border-border flex flex-col gap-5 rounded-2xl border p-5 sm:p-6">
-        <div className="flex flex-col gap-1">
-          <SectionHeading>Add GuideFrame to your app</SectionHeading>
-          <p>Start with React, or use the framework-agnostic core package.</p>
-        </div>
-        <CodeBlock code={installCommand} language="bash" className="my-0">
-          <CodeBlockHeader
-            filename="install"
-            copyEventName="landing_install_command_copied"
-            copyEventProperties={{
-              page_name: "guideframe landing page",
-              command_name: "install",
-              section: "final_cta",
-            }}
-          />
-          <CodeBlockPre>
-            <CodeBlockCode />
-          </CodeBlockPre>
-        </CodeBlock>
-        <InlineLink
-          href="https://github.com/Dinil-Thilakarathne/guide-frame"
-          analyticsLabel="github_final_cta"
-        >
-          View the source on GitHub
-        </InlineLink>
-      </section>
-
-      <footer className="mt-4 flex flex-col gap-2 pb-6">
-        <div className="bg-foreground-main/20 h-px w-full" />
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p>2026 © Dinil Thilakarathne</p>
-          <p className="text-sm">
-            Built for interface work that needs a reliable grid reference.
-          </p>
+      <footer className="page-grid pb-24">
+        <div className="border-border col-span-full flex flex-col gap-8 border-t pt-8 md:flex-row md:items-center md:justify-between">
+          <InstallCommand section="footer" />
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            <HeaderLink href={repositoryUrl} label="github_footer">
+              GitHub
+            </HeaderLink>
+            <HeaderLink
+              href="https://www.npmjs.com/package/@guideframe/react"
+              label="npm"
+            >
+              React package
+            </HeaderLink>
+            <HeaderLink
+              href="https://www.npmjs.com/package/@guideframe/core"
+              label="npm_core"
+            >
+              Core package
+            </HeaderLink>
+            <span>© 2026 Dinil Thilakarathne</span>
+          </div>
         </div>
       </footer>
-    </div>
+    </>
   );
 }
