@@ -1,6 +1,6 @@
 {
   "name": "@guideframe/react",
-  "version": "0.2.0-beta.6",
+  "version": "0.3.0",
   "private": false,
   "license": "MIT",
   "type": "module",
@@ -27,13 +27,13 @@
   },
   "scripts": {
     "build": "tsup",
-    "publish:beta": "npm publish --tag beta",
+    "publish:stable": "npm publish --tag latest",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@guideframe/core": "0.2.0-beta.6"
+    "@guideframe/core": "0.3.0"
   },
   "repository": {
     "type": "git",

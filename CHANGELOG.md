@@ -11,6 +11,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Open-source contribution, security, community, CI, and AI-agent guidance.
 - Root formatting and linting standards.
+- Collapse the built-in toolbar to a single button, remembered between visits.
+
+## [0.3.0] - 2026-11-06
+
+### Added
+
+- Minimal built-in toolbar for grid, rulers, guides, geometry inspection, and annotations.
+- Annotation handoffs with unique DOM selectors and best-effort React component ancestry.
+- Review notes can be removed individually or cleared together with inline confirmation.
+- Optional element context and source metadata for framework adapters and development transforms.
+
+### Changed
+
+- Element labels no longer rely on utility classes such as `flex` or `mx-auto` as the only target identity.
+- The React adapter resolves component names from development Fiber metadata and accepts custom element context and source metadata.
 
 ## [0.2.0-beta.5] - Unreleased
 

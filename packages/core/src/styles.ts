@@ -538,7 +538,195 @@ export const OVERLAY_STYLES = `
   line-height: 1;
   white-space: nowrap;
   transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
 }
+
+.gf-inspector-status > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gf-issue-tool,
+.gf-issue-primary,
+.gf-issue-secondary,
+.gf-issue-danger,
+.gf-issue-remove-all,
+.gf-issue-close,
+.gf-issue-remove {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.gf-issue-toolbar {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(24, 24, 27, 0.96);
+  color: #fafafa;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-size: 11px;
+  line-height: 1;
+  pointer-events: auto;
+}
+
+.gf-issue-toolbar.gf-hidden { display: none; }
+.gf-issue-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: transparent;
+  color: #d4d4d8;
+  white-space: nowrap;
+}
+.gf-issue-tool:hover:not(:disabled) { background: rgba(255, 255, 255, 0.09); color: #fff; }
+.gf-issue-tool-on { background: rgba(255, 255, 255, 0.13); color: #fff; }
+.gf-issue-add { padding-inline: 10px; color: #fff; }
+.gf-issue-add.gf-issue-tool-on { background: rgba(255, 255, 255, 0.16); }
+.gf-issue-icon {
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gf-issue-add .gf-issue-icon { width: 15px; height: 15px; }
+.gf-issue-more .gf-issue-icon circle { fill: currentColor; stroke: none; }
+.gf-issue-divider {
+  width: 1px;
+  height: 18px;
+  flex: 0 0 1px;
+  margin: 0 3px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.gf-issue-review-toggle { gap: 6px; }
+.gf-issue-more { margin-left: 2px; font-size: 16px; letter-spacing: 1px; }
+.gf-issue-more.gf-hidden { display: none; }
+.gf-issue-toolbar-collapsed > :not(.gf-issue-collapse) { display: none; }
+.gf-issue-collapse { position: relative; }
+.gf-issue-collapse .gf-issue-icon { transition: transform 150ms ease-out; }
+.gf-issue-toolbar-collapsed .gf-issue-collapse .gf-issue-icon { transform: rotate(180deg); }
+.gf-issue-collapse-active::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--gf-color, rgb(255 0 84));
+}
+@media (prefers-reduced-motion: reduce) {
+  .gf-issue-collapse .gf-issue-icon { transition: none; }
+}
+.gf-issue-review-toggle span:last-child {
+  min-width: 17px;
+  padding: 3px 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.gf-issue-tool:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.gf-issue-tool:focus-visible,
+.gf-issue-panel button:focus-visible,
+.gf-issue-input:focus-visible {
+  outline: 2px solid rgb(147, 197, 253);
+  outline-offset: 2px;
+}
+
+.gf-issue-panel {
+  position: fixed;
+  z-index: 7;
+  width: min(300px, calc(100vw - 24px));
+  max-height: min(65vh, 480px);
+  overflow: auto;
+  padding: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  background: rgba(24, 24, 27, 0.97);
+  color: #fafafa;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-size: 11px;
+  line-height: 1.4;
+  pointer-events: auto;
+}
+
+.gf-issue-panel.gf-hidden { display: none; }
+.gf-issue-review { right: 16px; bottom: 62px; }
+.gf-issue-header,
+.gf-issue-actions,
+.gf-issue-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gf-issue-header { margin-bottom: 8px; }
+.gf-issue-header strong { font-size: 11px; font-weight: 600; }
+.gf-issue-close { padding: 0 3px; background: transparent; color: #a1a1aa; font-size: 18px; }
+.gf-issue-context { margin: 0 0 7px; color: #a1a1aa; font-size: 10px; overflow-wrap: anywhere; white-space: pre-line; }
+.gf-issue-input {
+  display: block;
+  width: 100%;
+  min-height: 60px;
+  resize: none;
+  padding: 8px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: rgba(9, 9, 11, 0.7);
+  color: #fafafa;
+  font: inherit;
+  line-height: 1.45;
+}
+.gf-issue-input::placeholder { color: #71717a; }
+.gf-issue-evidence { margin-top: 6px; color: #a1a1aa; font-size: 9px; font-variant-numeric: tabular-nums; }
+.gf-issue-list { display: grid; gap: 6px; margin-top: 8px; }
+.gf-issue-row { align-items: flex-start; padding: 7px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.gf-issue-row-copy { display: grid; gap: 3px; min-width: 0; }
+.gf-issue-row-copy strong { font-size: 11px; font-weight: 550; overflow-wrap: anywhere; }
+.gf-issue-row-copy span { color: #a1a1aa; font-size: 10px; overflow-wrap: anywhere; }
+.gf-issue-row-identity { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-line; line-height: 1.45; }
+.gf-issue-remove { flex: 0 0 auto; padding: 3px 4px; background: transparent; color: #a1a1aa; font-size: 10px; }
+.gf-issue-empty { margin: 0; color: #a1a1aa; font-size: 10px; }
+.gf-issue-actions { justify-content: flex-end; margin-top: 9px; }
+.gf-issue-clear-confirm { display: flex; align-items: center; gap: 6px; width: 100%; }
+.gf-issue-clear-confirm span { flex: 1; color: #fca5a5; font-size: 10px; }
+.gf-issue-remove-all { padding: 5px 7px; border-radius: 5px; background: transparent; color: #fca5a5; font-size: 10px; }
+.gf-issue-remove-all:hover { background: rgba(239, 68, 68, 0.1); color: #fecaca; }
+.gf-issue-danger { padding: 6px 8px; border-radius: 5px; background: #7f1d1d; color: #fff; font-size: 10px; font-weight: 600; }
+.gf-issue-danger:hover { background: #991b1b; }
+.gf-issue-primary,
+.gf-issue-secondary { padding: 6px 8px; border-radius: 5px; font-size: 10px; }
+.gf-issue-primary { background: #f4f4f5; color: #18181b; font-weight: 600; }
+.gf-issue-secondary { background: rgba(255, 255, 255, 0.1); color: #fafafa; }
+.gf-issue-primary:disabled,
+.gf-issue-secondary:disabled { opacity: 0.45; cursor: default; }
 
 /* --------------------------------------------------------- control panel -- */
 

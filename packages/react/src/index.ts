@@ -6,6 +6,7 @@ export type {
   Guide,
   GuideAxis,
   GuideframeBreakpoints,
+  GuideframeElementContext,
   GuideframeInstance,
   GuideframeOptions,
   ResponsiveValue,

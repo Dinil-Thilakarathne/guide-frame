@@ -4,8 +4,8 @@ import { createGuideId, isGuide, readGuides, writeGuides } from "../src/guides-s
 const KEY = "test:guides";
 
 afterEach(() => {
-  localStorage.clear();
   vi.restoreAllMocks();
+  localStorage.clear();
 });
 
 describe("guide persistence", () => {
@@ -50,11 +50,8 @@ describe("guide persistence", () => {
   });
 
   it("survives localStorage throwing (Safari private mode, sandboxed iframes)", () => {
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
       throw new Error("SecurityError");
-    });
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("QuotaExceededError");
     });
 
     expect(() => writeGuides(KEY, [{ id: "a", axis: "x", position: 1 }])).not.toThrow();

@@ -150,6 +150,23 @@ element, then press it again to exit. While inspection is active,
 GuideFrame pauses page clicks and pointer activation so inspecting a button or
 link cannot trigger it; scrolling and hover inspection remain available.
 
+The built-in toolbar stays at the bottom right. Use **Annotate** to enter
+selection mode; clicking an element opens its composer beside the target. The
+toolbar also toggles the grid, rulers, guides, and geometry inspector, and opens
+the control panel from **More**. Use the
+arrow at its right edge to collapse it to a single button; the choice is
+remembered in this browser. Set `toolbar: false` to hide it. The composer freezes its
+target, optional comparison target, geometry, and viewport evidence. Saved
+issues stay in this browser's localStorage, scoped to the current pathname.
+Open **Issues** to review or remove notes individually, or use **Remove all**
+in the review footer to clear them after confirmation. Choose **Copy** for a Markdown
+handoff. Target labels prefer IDs and stable data attributes, then a meaningful
+class. The handoff also includes a unique CSS selector. In React,
+`@guideframe/react` adds the nearest
+component ancestry when React development metadata is available. A source
+location is included only when the renderer or a development transform exposes
+one. GuideFrame does not capture visible text, form values, or page HTML.
+
 ### Persistence
 
 Guides are stored in `localStorage`, namespaced by `location.pathname`, so the
@@ -186,6 +203,9 @@ The container must be positioned (`relative`, `absolute` or `sticky`).
 | `guides` / `defaultGuides` | `[]` | Controlled / initial guides |
 | `snap` | enabled | `false` or `{ elements, columns, guides, threshold }` |
 | `panel` | `true` | Enable the compact floating control panel |
+| `toolbar` | `true` | Show the built-in floating control toolbar |
+| `issueToolbarPosition` | `{ right: 16, bottom: 16 }` | Position the toolbar from the viewport edges |
+| `getElementContext` | — | Resolve component ancestry or source metadata for an element |
 | `visible` / `defaultVisible` | `true` | Controlled / initial visibility |
 | `container` | — | Scope the overlay to an element |
 | `position` | `"fixed"` | `"fixed"` or `"absolute"` |
@@ -203,6 +223,12 @@ type GuideframeInstance = {
   destroy(): void;
   setVisible(visible: boolean): void;
   isVisible(): boolean;
+  setRulersVisible(visible: boolean): void;
+  setGuidesVisible(visible: boolean): void;
+  setInspectorEnabled(enabled: boolean): void;
+  setAnnotationEnabled(enabled: boolean): void;
+  setSnapOptions(options: Partial<Pick<SnapOptions, "elements" | "columns" | "guides">>): void;
+  registerInteractiveElement(element: Element): () => void;
   getGuides(): Guide[];
   setGuides(guides: Guide[]): void;
   clearGuides(): void;

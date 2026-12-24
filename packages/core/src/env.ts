@@ -12,6 +12,7 @@ export const DEFAULT_OPACITY = 0.12;
 export const DEFAULT_STORAGE_KEY = "guideframe:visible";
 export const DEFAULT_GUIDES_STORAGE_KEY = "guideframe:guides";
 export const DEFAULT_PANEL_STORAGE_KEY = "guideframe:panel";
+export const DEFAULT_TOOLBAR_COLLAPSED_STORAGE_KEY = "guideframe:toolbar-collapsed";
 export const DEFAULT_PANEL_POSITION_STORAGE_KEY = "guideframe:panel-position";
 export const DEFAULT_Z_INDEX = 2147483647;
 export const DEFAULT_RULER_SIZE = 20;

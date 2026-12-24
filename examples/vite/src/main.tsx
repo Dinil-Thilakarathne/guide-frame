@@ -7,7 +7,10 @@ function App() {
   return (
     <main className="demo-page">
       <GuideframeGrid
-        rulers
+        defaultGuides={[
+          { id: "prototype-x", axis: "x", position: 360 },
+          { id: "prototype-y", axis: "y", position: 220 },
+        ]}
         columns={{ desktop: 12, tablet: 8, mobile: 4 }}
         gutter={{ desktop: 24, tablet: 20, mobile: 16 }}
         margin={{ desktop: 32, tablet: 24, mobile: 16 }}
@@ -15,17 +18,16 @@ function App() {
         color="rgb(236 72 153)"
         opacity={0.14}
         snap={{ elements: true, columns: true, guides: true, threshold: 6 }}
-        storageKey="guideframe:demo-visible"
+        rulers
+        storageKey="guideframe:prototype-visible"
       />
 
       <header className="hero">
-        <p className="eyebrow">GuideFrame local test</p>
-        <h1>A full-screen surface for testing rulers and guides.</h1>
+        <p className="eyebrow">GuideFrame controls</p>
+        <h1>Design against the rendered page.</h1>
         <p className="intro">
-          Drag from either ruler, Option-drag a guide to duplicate it, Shift-drag across the page to
-          select several, use the arrow keys to nudge them, and press Shift+Z to undo. Press Shift+M
-          for geometry inspection, click to pin, then hold Option over the cards grid to inspect its
-          child gaps. Add Shift for advanced tracks and spacing consistency.
+          Use the compact toolbar at the bottom right to toggle the grid, rulers, guides, geometry
+          inspector, and annotation mode. Open More for guide and snapping settings.
         </p>
       </header>
 
@@ -51,14 +53,10 @@ function App() {
 }
 
 const rootElement = document.getElementById("root");
-
-if (!rootElement) {
-  throw new Error("Root element not found");
-}
+if (!rootElement) throw new Error("Root element not found");
 
 const rootHost = rootElement as HTMLElement & { guideframeRoot?: Root };
 rootHost.guideframeRoot ??= ReactDOM.createRoot(rootHost);
-
 rootHost.guideframeRoot.render(
   <React.StrictMode>
     <App />

@@ -12,6 +12,7 @@ import {
   DEFAULT_RULER_SIZE,
   DEFAULT_SNAP_THRESHOLD,
   DEFAULT_STORAGE_KEY,
+  DEFAULT_TOOLBAR_COLLAPSED_STORAGE_KEY,
   DEFAULT_Z_INDEX,
   getBreakpoint,
   getViewportHeight,
@@ -33,6 +34,8 @@ import {
   type SnapCandidate,
 } from "./geometry";
 import { createGuideId, readGuides, writeGuides } from "./guides-store";
+import { describeElementTarget, formatElementIdentity, identifyElement } from "./element-identity";
+import { formatIssueHandoff, type GuideframeIssue } from "./issues";
 import { OVERLAY_STYLES } from "./styles";
 import type {
   Breakpoint,
@@ -52,6 +55,12 @@ const NOOP_INSTANCE: GuideframeInstance = {
   destroy: () => {},
   setVisible: () => {},
   isVisible: () => false,
+  setRulersVisible: () => {},
+  setGuidesVisible: () => {},
+  setInspectorEnabled: () => {},
+  setAnnotationEnabled: () => {},
+  setSnapOptions: () => {},
+  registerInteractiveElement: () => () => {},
   getGuides: () => [],
   setGuides: () => {},
   clearGuides: () => {},
@@ -94,6 +103,101 @@ function createPanelButton(label: string, shortcut = "") {
   toggle.setAttribute("aria-hidden", "true");
   button.append(text, key, toggle);
   return button;
+}
+
+type ToolbarIconName =
+  | "grid"
+  | "rulers"
+  | "guides"
+  | "inspector"
+  | "annotate"
+  | "review"
+  | "copy"
+  | "more"
+  | "collapse";
+
+function createToolbarIcon(name: ToolbarIconName) {
+  const shapes: Record<ToolbarIconName, Array<[string, Record<string, string>]>> = {
+    grid: [
+      ["rect", { x: "4", y: "4", width: "16", height: "16", rx: "2" }],
+      ["path", { d: "M10 4v16M16 4v16M4 10h16M4 16h16" }],
+    ],
+    rulers: [
+      [
+        "path",
+        {
+          d: "M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z",
+        },
+      ],
+      ["path", { d: "m14.5 12.5 2-2m-5-1 2-2m-5-1 2-2m7 11 2-2" }],
+    ],
+    guides: [
+      ["path", { d: "M12 3v18M3 12h18" }],
+      ["rect", { x: "9", y: "9", width: "6", height: "6", rx: "1" }],
+    ],
+    inspector: [
+      ["rect", { x: "4", y: "4", width: "16", height: "16", rx: "2" }],
+      ["path", { d: "M9 4v4m6-4v2M4 9h4m-4 6h2m9 5v-4m5-2h-4" }],
+    ],
+    annotate: [
+      [
+        "path",
+        { d: "m15 5 4 4M4 20l4.5-1 10.2-10.2a2.1 2.1 0 0 0-3-3L5.5 16 4 20Zm0 0h5m6-15 4 4" },
+      ],
+    ],
+    review: [["path", { d: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" }]],
+    copy: [
+      ["rect", { x: "8", y: "8", width: "12", height: "12", rx: "2" }],
+      ["path", { d: "M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" }],
+    ],
+    more: [
+      ["circle", { cx: "5", cy: "12", r: "1" }],
+      ["circle", { cx: "12", cy: "12", r: "1" }],
+      ["circle", { cx: "19", cy: "12", r: "1" }],
+    ],
+    collapse: [["path", { d: "m9 6 6 6-6 6" }]],
+  };
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  svg.classList.add("gf-issue-icon");
+  for (const [tag, attributes] of shapes[name]) {
+    const shape = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [attribute, value] of Object.entries(attributes)) {
+      shape.setAttribute(attribute, value);
+    }
+    svg.append(shape);
+  }
+  return svg;
+}
+
+function createToolbarButton(
+  name: string,
+  label: string,
+  iconName: ToolbarIconName,
+  visibleLabel = "",
+) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `gf-issue-tool gf-issue-${name}`;
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.append(createToolbarIcon(iconName));
+  if (visibleLabel) {
+    const text = document.createElement("span");
+    text.textContent = visibleLabel;
+    button.append(text);
+  }
+  return button;
+}
+
+function createToolbarDivider() {
+  const divider = document.createElement("div");
+  divider.className = "gf-issue-divider";
+  divider.setAttribute("role", "separator");
+  divider.setAttribute("aria-orientation", "vertical");
+  return divider;
 }
 
 function modifierLabel() {
@@ -189,7 +293,9 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
   const inspectorStatus = document.createElement("div");
   inspectorStatus.className = "gf-inspector-status";
   inspectorStatus.setAttribute("role", "status");
-  inspectorStatus.textContent = "Geometry Inspector · Page interactions paused · Esc to exit";
+  const inspectorStatusLabel = document.createElement("span");
+  inspectorStatusLabel.textContent = "Geometry Inspector · Page interactions paused · Esc to exit";
+  inspectorStatus.append(inspectorStatusLabel);
   inspectorLayer.append(
     inspectorHover,
     inspectorPinned,
@@ -201,6 +307,108 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     inspectorLabel,
     inspectorDistance,
     inspectorStatus,
+  );
+
+  const issuePanel = document.createElement("section");
+  issuePanel.className = "gf-issue-panel gf-hidden";
+  issuePanel.setAttribute("aria-label", "GuideFrame issues");
+  const issuePanelHeader = document.createElement("div");
+  issuePanelHeader.className = "gf-issue-header";
+  const issuePanelTitle = document.createElement("strong");
+  issuePanelTitle.textContent = "Page issues";
+  const issuePanelClose = document.createElement("button");
+  issuePanelClose.type = "button";
+  issuePanelClose.className = "gf-issue-close";
+  issuePanelClose.textContent = "×";
+  issuePanelClose.setAttribute("aria-label", "Close issues");
+  issuePanelHeader.append(issuePanelTitle, issuePanelClose);
+  const issueContext = document.createElement("p");
+  issueContext.className = "gf-issue-context";
+  const issueInput = document.createElement("textarea");
+  issueInput.className = "gf-issue-input";
+  issueInput.placeholder = "Describe the change you want…";
+  issueInput.setAttribute("aria-label", "Requested change");
+  issueInput.rows = 3;
+  const issueEvidence = document.createElement("div");
+  issueEvidence.className = "gf-issue-evidence";
+  const issueList = document.createElement("div");
+  issueList.className = "gf-issue-list";
+  issueList.setAttribute("aria-live", "polite");
+  const issueReviewActions = document.createElement("div");
+  issueReviewActions.className = "gf-issue-actions gf-issue-review-actions gf-hidden";
+  const issueRemoveAll = document.createElement("button");
+  issueRemoveAll.type = "button";
+  issueRemoveAll.className = "gf-issue-remove-all";
+  issueRemoveAll.textContent = "Remove all";
+  const issueClearConfirm = document.createElement("div");
+  issueClearConfirm.className = "gf-issue-clear-confirm gf-hidden";
+  const issueClearPrompt = document.createElement("span");
+  const issueClearCancel = document.createElement("button");
+  issueClearCancel.type = "button";
+  issueClearCancel.className = "gf-issue-secondary gf-issue-clear-cancel";
+  issueClearCancel.textContent = "Cancel";
+  const issueClearConfirmButton = document.createElement("button");
+  issueClearConfirmButton.type = "button";
+  issueClearConfirmButton.className = "gf-issue-danger";
+  issueClearConfirmButton.textContent = "Remove all";
+  issueClearConfirm.append(issueClearPrompt, issueClearCancel, issueClearConfirmButton);
+  issueReviewActions.append(issueRemoveAll, issueClearConfirm);
+  const issueActions = document.createElement("div");
+  issueActions.className = "gf-issue-actions";
+  const issueSave = document.createElement("button");
+  issueSave.type = "button";
+  issueSave.className = "gf-issue-primary";
+  issueSave.textContent = "Add";
+  const issueCancel = document.createElement("button");
+  issueCancel.type = "button";
+  issueCancel.className = "gf-issue-secondary";
+  issueCancel.textContent = "Cancel";
+  issueActions.append(issueCancel, issueSave);
+  issuePanel.append(
+    issuePanelHeader,
+    issueContext,
+    issueInput,
+    issueEvidence,
+    issueList,
+    issueReviewActions,
+    issueActions,
+  );
+
+  const issueToolbar = document.createElement("section");
+  issueToolbar.className = "gf-issue-toolbar gf-hidden";
+  issueToolbar.setAttribute("aria-label", "Issue handoff tools");
+  const issueAction = createToolbarButton("add", "Toggle annotation mode", "annotate", "Annotate");
+  const toolbarGrid = createToolbarButton("grid", "Grid", "grid");
+  const toolbarRulers = createToolbarButton("rulers", "Rulers", "rulers");
+  const toolbarGuides = createToolbarButton("guides", "Guides", "guides");
+  const toolbarInspector = createToolbarButton("inspector", "Geometry inspector", "inspector");
+  const issueReviewAction = document.createElement("button");
+  issueReviewAction.type = "button";
+  issueReviewAction.className = "gf-issue-tool gf-issue-review-toggle";
+  issueReviewAction.setAttribute("title", "Review saved issues");
+  const issueCount = document.createElement("span");
+  issueCount.textContent = "0";
+  const issueReviewLabel = document.createElement("span");
+  issueReviewLabel.textContent = "Issues";
+  issueReviewAction.append(createToolbarIcon("review"), issueReviewLabel, issueCount);
+  issueReviewAction.setAttribute("aria-label", "Review saved issues");
+  const issueCopy = createToolbarButton("copy", "Copy issue handoff", "copy", "Copy");
+  const toolbarMore = createToolbarButton("more", "More settings", "more");
+  const toolbarCollapse = createToolbarButton("collapse", "Collapse toolbar", "collapse");
+  const toolsDivider = createToolbarDivider();
+  const actionsDivider = createToolbarDivider();
+  issueToolbar.append(
+    toolbarGrid,
+    toolbarRulers,
+    toolbarGuides,
+    toolbarInspector,
+    toolsDivider,
+    issueAction,
+    issueReviewAction,
+    issueCopy,
+    actionsDivider,
+    toolbarMore,
+    toolbarCollapse,
   );
 
   const rulerX = document.createElement("div");
@@ -236,6 +444,7 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
   const rulersControl = createPanelButton("Rulers", "⇧R");
   const guidesControl = createPanelButton("Guides");
   const inspectorControl = createPanelButton("Geometry inspector", "⇧M");
+  const annotateControl = createPanelButton("Annotate issues");
   const lockControl = createPanelButton("Lock guides", "⇧L");
   const snapElementsControl = createPanelButton("Snap to elements");
   const snapColumnsControl = createPanelButton("Snap to columns");
@@ -283,6 +492,7 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     rulersControl,
     guidesControl,
     inspectorControl,
+    annotateControl,
     lockControl,
     separator,
     snapElementsControl,
@@ -299,6 +509,8 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     selectionLayer,
     selectionStatus,
     inspectorLayer,
+    issuePanel,
+    issueToolbar,
     rulerX,
     rulerY,
     rulerCorner,
@@ -314,6 +526,7 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
   let rulersOn = false;
   let guidesOn = true;
   let inspectorOn = false;
+  let annotatingOn = false;
   let hoveredElement: Element | null = null;
   let pinnedElement: Element | null = null;
   let inspectorDetailOn = false;
@@ -326,9 +539,15 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     top: number;
     viewportWidth: number;
   } | null = null;
+  let issues: GuideframeIssue[] = [];
+  let issueDraftTarget: Element | null = null;
+  let issueDraftComparison: Element | null = null;
+  let issuePanelMode: "compose" | "review" | null = null;
+  let confirmingIssueClear = false;
   let previousCursor = "";
   let suppressNextPageClick = false;
   let panelOpen = options.panel !== false && safeRead(DEFAULT_PANEL_STORAGE_KEY) === "true";
+  let toolbarCollapsed = safeRead(DEFAULT_TOOLBAR_COLLAPSED_STORAGE_KEY) === "true";
   let clearMenuOpen = false;
   const snapOverrides: Partial<Pick<Required<SnapOptions>, "elements" | "columns" | "guides">> = {};
   /** The guides that Backspace/Delete acts on. */
@@ -341,9 +560,24 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
   let frame = 0;
 
   const guideElements = new Map<string, HTMLElement>();
+  const interactiveElements = new Set<Element>();
+
+  function isGuideFrameUiEvent(event: Event) {
+    const path = event.composedPath();
+    return (
+      path.includes(host) || [...interactiveElements].some((element) => path.includes(element))
+    );
+  }
+
+  function registerInteractiveElement(element: Element) {
+    interactiveElements.add(element);
+    return () => interactiveElements.delete(element);
+  }
 
   const storageKey = () => options.storageKey ?? DEFAULT_STORAGE_KEY;
   const guidesKey = () => options.guidesStorageKey ?? DEFAULT_GUIDES_STORAGE_KEY;
+  const issueRoute = location.pathname;
+  const issuesKey = () => `guideframe:issues:v1:${issueRoute}`;
   const controlledVisible = () => options.visible;
   const controlledGuides = () => options.guides;
 
@@ -354,6 +588,45 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     if (stored === "false") visible = false;
   }
   guides = controlledGuides() ?? options.defaultGuides ?? readGuides(guidesKey());
+  try {
+    const savedIssues = safeRead(issuesKey());
+    const parsed = savedIssues ? (JSON.parse(savedIssues) as unknown) : [];
+    if (Array.isArray(parsed)) {
+      issues = parsed.filter(
+        (issue): issue is GuideframeIssue =>
+          typeof issue === "object" &&
+          issue !== null &&
+          "schemaVersion" in issue &&
+          issue.schemaVersion === 1 &&
+          "id" in issue &&
+          typeof issue.id === "string" &&
+          "createdAt" in issue &&
+          typeof issue.createdAt === "string" &&
+          "request" in issue &&
+          typeof issue.request === "string" &&
+          "target" in issue &&
+          typeof issue.target === "string" &&
+          (!("targetSelector" in issue) || typeof issue.targetSelector === "string") &&
+          (!("targetFramework" in issue) || typeof issue.targetFramework === "string") &&
+          (!("targetComponents" in issue) ||
+            (Array.isArray(issue.targetComponents) &&
+              issue.targetComponents.every((name: unknown) => typeof name === "string"))) &&
+          (!("targetSource" in issue) || typeof issue.targetSource === "string") &&
+          "viewport" in issue &&
+          typeof issue.viewport === "string" &&
+          (!("comparison" in issue) || typeof issue.comparison === "string") &&
+          (!("comparisonSelector" in issue) || typeof issue.comparisonSelector === "string") &&
+          (!("comparisonFramework" in issue) || typeof issue.comparisonFramework === "string") &&
+          (!("comparisonComponents" in issue) ||
+            (Array.isArray(issue.comparisonComponents) &&
+              issue.comparisonComponents.every((name: unknown) => typeof name === "string"))) &&
+          (!("comparisonSource" in issue) || typeof issue.comparisonSource === "string") &&
+          (!("evidence" in issue) || typeof issue.evidence === "string"),
+      );
+    }
+  } catch {
+    issues = [];
+  }
   // Rulers start in step with the grid, so enabling `rulers` doesn't change how
   // an existing setup looks on load. Shift+R moves them independently after that.
   rulersOn = normaliseRulers(options.rulers) !== null && visible;
@@ -608,10 +881,68 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     return { ...configured, ...snapOverrides };
   }
 
+  function setRulersVisible(next: boolean) {
+    rulersOn = next;
+    if (panelOpen) renderPanel();
+    scheduleRender();
+  }
+
+  function setGuidesVisible(next: boolean) {
+    guidesOn = next;
+    if (panelOpen) renderPanel();
+    scheduleRender();
+  }
+
+  function setSnapOptions(next: Partial<Pick<SnapOptions, "elements" | "columns" | "guides">>) {
+    Object.assign(snapOverrides, next);
+    if (panelOpen) renderPanel();
+  }
+
   function setPressed(control: HTMLButtonElement, pressed: boolean) {
     control.setAttribute("role", "switch");
     control.setAttribute("aria-checked", String(pressed));
     control.classList.toggle("gf-panel-row-on", pressed);
+  }
+
+  function setToolbarPressed(control: HTMLButtonElement, pressed: boolean) {
+    control.setAttribute("aria-pressed", String(pressed));
+    control.classList.toggle("gf-issue-tool-on", pressed);
+  }
+
+  function renderIssueToolbar() {
+    const enabled = options.toolbar !== false;
+    issueToolbar.classList.toggle("gf-hidden", !enabled);
+    issueToolbar.style.right = `${options.issueToolbarPosition?.right ?? 16}px`;
+    issueToolbar.style.bottom = `${options.issueToolbarPosition?.bottom ?? 16}px`;
+    toolbarMore.classList.toggle("gf-hidden", options.panel === false);
+    setToolbarPressed(toolbarGrid, isVisible());
+    setToolbarPressed(toolbarRulers, rulersOn);
+    setToolbarPressed(toolbarGuides, guidesOn);
+    setToolbarPressed(toolbarInspector, inspectorOn);
+    setToolbarPressed(issueAction, annotatingOn);
+    toolbarMore.setAttribute("aria-expanded", String(panelOpen));
+    issueAction.disabled = issuePanelMode === "compose";
+    issueToolbar.classList.toggle("gf-issue-toolbar-collapsed", toolbarCollapsed);
+    // Inspection and annotation pause page clicks, so keep them noticeable while collapsed.
+    toolbarCollapse.classList.toggle(
+      "gf-issue-collapse-active",
+      toolbarCollapsed && (inspectorOn || annotatingOn),
+    );
+    const collapseLabel = toolbarCollapsed ? "Expand toolbar" : "Collapse toolbar";
+    toolbarCollapse.setAttribute("aria-label", collapseLabel);
+    toolbarCollapse.title = collapseLabel;
+    toolbarCollapse.setAttribute("aria-expanded", String(!toolbarCollapsed));
+  }
+
+  function setToolbarCollapsed(next: boolean) {
+    toolbarCollapsed = next;
+    safeWrite(DEFAULT_TOOLBAR_COLLAPSED_STORAGE_KEY, String(next));
+    if (next && issuePanelMode === "review") closeIssuePanel();
+    renderIssueToolbar();
+  }
+
+  function focusToolbar() {
+    (toolbarCollapsed ? toolbarCollapse : issueAction).focus();
   }
 
   function renderPanel() {
@@ -630,6 +961,7 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     setPressed(rulersControl, rulersOn);
     setPressed(guidesControl, guidesOn);
     setPressed(inspectorControl, inspectorOn);
+    setPressed(annotateControl, annotatingOn);
     setPressed(lockControl, guides.length > 0 && !anyUnlocked);
     setPressed(snapElementsControl, snap.elements);
     setPressed(snapColumnsControl, snap.columns);
@@ -648,6 +980,235 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     panelMeta.textContent = geometry
       ? `${breakpoint} · ${geometry.columnCount} cols · ${geometry.gutter}px gap`
       : breakpoint;
+  }
+
+  function persistIssues() {
+    safeWrite(issuesKey(), JSON.stringify(issues));
+  }
+
+  function renderIssues() {
+    const isComposing = issuePanelMode === "compose" && Boolean(issueDraftTarget);
+    const isReviewing = issuePanelMode === "review";
+    issuePanel.classList.toggle("gf-issue-compose", isComposing);
+    issuePanel.classList.toggle("gf-issue-review", isReviewing);
+    issueContext.classList.toggle("gf-hidden", !isComposing);
+    issueInput.classList.toggle("gf-hidden", !isComposing);
+    issueEvidence.classList.toggle("gf-hidden", !isComposing);
+    issueSave.classList.toggle("gf-hidden", !isComposing);
+    issueCancel.classList.toggle("gf-hidden", !isComposing);
+    issueList.classList.toggle("gf-hidden", !isReviewing);
+    issueActions.classList.toggle("gf-hidden", !isComposing);
+    issueReviewActions.classList.toggle("gf-hidden", !isReviewing || issues.length === 0);
+    issueRemoveAll.classList.toggle("gf-hidden", confirmingIssueClear);
+    issueClearConfirm.classList.toggle("gf-hidden", !confirmingIssueClear);
+    issueClearPrompt.textContent = `Remove all ${issues.length} saved ${issues.length === 1 ? "note" : "notes"}? This cannot be undone.`;
+    issuePanelTitle.textContent = isComposing ? "Add note" : `Issues · ${issues.length}`;
+    issueCount.textContent = String(issues.length);
+    issueReviewAction.disabled = issues.length === 0 || issuePanelMode === "compose";
+    issueCopy.disabled = issues.length === 0;
+    renderIssueToolbar();
+    issuePanel.classList.toggle("gf-hidden", issuePanelMode === null);
+    issueList.replaceChildren();
+    if (issues.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "gf-issue-empty";
+      empty.textContent = "No issues saved for this page.";
+      issueList.append(empty);
+    }
+    for (const issue of issues) {
+      const row = document.createElement("div");
+      row.className = "gf-issue-row";
+      const copy = document.createElement("div");
+      copy.className = "gf-issue-row-copy";
+      const request = document.createElement("strong");
+      request.textContent = issue.request;
+      const target = document.createElement("span");
+      target.textContent = issue.comparison
+        ? `${issue.target} ↔ ${issue.comparison}`
+        : issue.target;
+      const identity = document.createElement("span");
+      identity.className = "gf-issue-row-identity";
+      identity.textContent = [
+        issue.targetSelector ? `Selector · ${issue.targetSelector}` : "",
+        issue.targetComponents?.length
+          ? `${issue.targetFramework ?? "Components"} · ${issue.targetComponents.join(" > ")}`
+          : "",
+        issue.targetSource ? `Source · ${issue.targetSource}` : "",
+        issue.comparisonSelector ? `Comparison selector · ${issue.comparisonSelector}` : "",
+        issue.comparisonComponents?.length
+          ? `${issue.comparisonFramework ?? "Components"} · ${issue.comparisonComponents.join(" > ")}`
+          : "",
+        issue.comparisonSource ? `Comparison source · ${issue.comparisonSource}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+      copy.append(request, target);
+      if (identity.textContent) copy.append(identity);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "gf-issue-remove";
+      remove.textContent = "Remove";
+      remove.setAttribute("aria-label", `Remove issue: ${issue.request}`);
+      remove.addEventListener("click", () => {
+        issues = issues.filter((item) => item.id !== issue.id);
+        persistIssues();
+        renderIssues();
+      });
+      row.append(copy, remove);
+      issueList.append(row);
+    }
+  }
+
+  function positionIssueComposer(target: Element) {
+    issuePanel.style.left = "0px";
+    issuePanel.style.top = "0px";
+    issuePanel.classList.remove("gf-hidden");
+    renderIssues();
+    const targetRect = target.getBoundingClientRect();
+    const panelRect = issuePanel.getBoundingClientRect();
+    const viewportWidth = getViewportWidth();
+    const viewportHeight = getViewportHeight();
+    const gap = 12;
+    let left = targetRect.right + gap;
+    if (left + panelRect.width > viewportWidth - 12) {
+      left = targetRect.left - panelRect.width - gap;
+    }
+    if (left < 12) {
+      left = Math.max(12, Math.min(targetRect.left, viewportWidth - panelRect.width - 12));
+    }
+    const top = Math.max(12, Math.min(targetRect.top, viewportHeight - panelRect.height - 12));
+    issuePanel.style.left = `${left}px`;
+    issuePanel.style.top = `${top}px`;
+  }
+
+  function beginIssueDraft() {
+    issueDraftTarget = pinnedElement ?? hoveredElement;
+    issueDraftComparison =
+      pinnedElement && hoveredElement && pinnedElement !== hoveredElement ? hoveredElement : null;
+    if (!issueDraftTarget) {
+      announceInspector("Annotation · Select an element before adding a note");
+      return;
+    }
+    const targetIdentity = identifyElement(issueDraftTarget, options.getElementContext);
+    const comparisonIdentity = issueDraftComparison
+      ? identifyElement(issueDraftComparison, options.getElementContext)
+      : null;
+    issueContext.textContent = [
+      formatElementIdentity(targetIdentity),
+      ...(comparisonIdentity
+        ? [`\nComparison:\n${formatElementIdentity(comparisonIdentity)}`]
+        : []),
+    ].join("\n\n");
+    issueEvidence.textContent = issueDraftComparison
+      ? inspectorComparisonEvidence(issueDraftTarget, issueDraftComparison)
+      : `${rounded(inspectorRect(issueDraftTarget).width)} × ${rounded(inspectorRect(issueDraftTarget).height)} CSS px · ${getViewportWidth()} × ${getViewportHeight()} viewport`;
+    issuePanelMode = "compose";
+    confirmingIssueClear = false;
+    issueInput.value = "";
+    positionIssueComposer(issueDraftTarget);
+    issueInput.focus();
+  }
+
+  function openIssueReview() {
+    if (issues.length === 0) return;
+    issueDraftTarget = null;
+    issueDraftComparison = null;
+    confirmingIssueClear = false;
+    issuePanelMode = "review";
+    issuePanel.style.left = "";
+    issuePanel.style.top = "";
+    renderIssues();
+  }
+
+  function closeIssuePanel() {
+    issuePanelMode = null;
+    issueDraftTarget = null;
+    issueDraftComparison = null;
+    confirmingIssueClear = false;
+    renderIssues();
+  }
+
+  function inspectorComparisonEvidence(first: Element, second: Element) {
+    const a = inspectorRect(first);
+    const b = inspectorRect(second);
+    const horizontalGap =
+      b.left >= a.right ? b.left - a.right : a.left >= b.right ? a.left - b.right : 0;
+    const verticalGap =
+      b.top >= a.bottom ? b.top - a.bottom : a.top >= b.bottom ? a.top - b.bottom : 0;
+    return `gap ${rounded(horizontalGap)} × ${rounded(verticalGap)} CSS px · edge delta ${rounded(Math.abs(a.left - b.left))} × ${rounded(Math.abs(a.top - b.top))} CSS px · ${getViewportWidth()} × ${getViewportHeight()} viewport`;
+  }
+
+  function saveIssueDraft() {
+    const request = issueInput.value.trim();
+    if (!request || !issueDraftTarget) {
+      issueInput.setAttribute("aria-invalid", "true");
+      issueInput.focus();
+      return;
+    }
+    issueInput.removeAttribute("aria-invalid");
+    const targetIdentity = identifyElement(issueDraftTarget, options.getElementContext);
+    const comparisonIdentity = issueDraftComparison
+      ? identifyElement(issueDraftComparison, options.getElementContext)
+      : null;
+    issues = [
+      ...issues,
+      {
+        id: createGuideId(),
+        schemaVersion: 1,
+        createdAt: new Date().toISOString(),
+        request,
+        target: targetIdentity.label,
+        targetSelector: targetIdentity.selector,
+        ...(targetIdentity.context?.framework
+          ? { targetFramework: targetIdentity.context.framework }
+          : {}),
+        ...(targetIdentity.context?.componentStack?.length
+          ? { targetComponents: targetIdentity.context.componentStack }
+          : {}),
+        ...(targetIdentity.context?.source ? { targetSource: targetIdentity.context.source } : {}),
+        ...(comparisonIdentity
+          ? {
+              comparison: comparisonIdentity.label,
+              comparisonSelector: comparisonIdentity.selector,
+              ...(comparisonIdentity.context?.framework
+                ? { comparisonFramework: comparisonIdentity.context.framework }
+                : {}),
+              ...(comparisonIdentity.context?.componentStack?.length
+                ? { comparisonComponents: comparisonIdentity.context.componentStack }
+                : {}),
+              ...(comparisonIdentity.context?.source
+                ? { comparisonSource: comparisonIdentity.context.source }
+                : {}),
+            }
+          : {}),
+        evidence: issueEvidence.textContent ?? "",
+        viewport: `${getViewportWidth()} × ${getViewportHeight()} CSS px at ${window.devicePixelRatio || 1}×`,
+      },
+    ];
+    persistIssues();
+    issueInput.value = "";
+    issuePanelMode = null;
+    issueDraftTarget = null;
+    issueDraftComparison = null;
+    confirmingIssueClear = false;
+    renderIssues();
+    focusToolbar();
+    announceInspector("Annotation · Issue saved for this route");
+  }
+
+  async function copyIssueHandoff() {
+    if (issues.length === 0 || !navigator.clipboard?.writeText) {
+      announceInspector("Geometry Inspector · Handoff copy unavailable");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(formatIssueHandoff(issueRoute, issues));
+      announceInspector(
+        `Geometry Inspector · Copied ${issues.length} issue${issues.length === 1 ? "" : "s"}`,
+      );
+    } catch {
+      announceInspector("Geometry Inspector · Handoff copy unavailable");
+    }
   }
 
   function inspectedElementAt(clientX: number, clientY: number) {
@@ -804,7 +1365,7 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     const parts: string[] = [];
     let current: Element | null = element;
     while (current && current !== document.body && parts.length < 4) {
-      parts.unshift(describeElement(current));
+      parts.unshift(describeElementTarget(current).label);
       current = current.parentElement;
     }
     return parts.join(" > ");
@@ -1154,8 +1715,9 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
   }
 
   function renderInspector() {
-    inspectorLayer.classList.toggle("gf-hidden", !inspectorOn);
-    if (!inspectorOn) return;
+    inspectorLayer.classList.toggle("gf-hidden", !inspectorOn && !annotatingOn);
+    renderIssueToolbar();
+    if (!inspectorOn && !annotatingOn) return;
     if (hoveredElement && !hoveredElement.isConnected) hoveredElement = null;
     if (pinnedElement && !pinnedElement.isConnected) pinnedElement = null;
 
@@ -1170,6 +1732,7 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     }
 
     const hoverRect = inspectorRect(hoveredElement);
+    const identity = identifyElement(hoveredElement, options.getElementContext);
     const layout = computedLayout(hoveredElement);
     placeInspectorBox(inspectorHover, hoverRect);
     placeInspectorBoxModel(hoveredElement, hoverRect);
@@ -1177,7 +1740,12 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     inspectorHover.classList.remove("gf-hidden");
 
     const details = [
-      describeElement(hoveredElement),
+      identity.label,
+      identity.context?.componentStack?.length
+        ? `${identity.context.framework ?? "Components"}: ${identity.context.componentStack.join(" > ")}`
+        : "",
+      inspectorAdvancedOn ? `selector ${identity.selector}` : "",
+      inspectorAdvancedOn && identity.context?.source ? `source ${identity.context.source}` : "",
       `${rounded(hoverRect.width)} × ${rounded(hoverRect.height)}`,
       inspectorDetailOn ? computedSpacing(hoveredElement) : "",
       inspectorDetailOn && layout && pinnedElement === hoveredElement ? layoutSummary(layout) : "",
@@ -1237,11 +1805,13 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
 
   function setInspector(next: boolean) {
     if (inspectorOn === next) return;
+    if (next && annotatingOn) setAnnotating(false);
     inspectorOn = next;
+    setPressed(inspectorControl, inspectorOn);
     if (next) {
       previousCursor = document.documentElement.style.cursor;
       document.documentElement.style.cursor = "crosshair";
-      inspectorStatus.textContent =
+      inspectorStatusLabel.textContent =
         "Geometry Inspector · Page interactions paused · Option for spacing · Shift+Option for advanced · Esc to exit";
     } else {
       document.documentElement.style.cursor = previousCursor;
@@ -1252,7 +1822,30 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
       inspectorSnapshot = null;
       hideInspectorDetails();
       inspectorLayer.classList.add("gf-hidden");
+      closeIssuePanel();
     }
+    if (panelOpen) renderPanel();
+    scheduleRender();
+  }
+
+  function setAnnotating(next: boolean) {
+    if (annotatingOn === next) return;
+    if (next && inspectorOn) setInspector(false);
+    annotatingOn = next;
+    setPressed(annotateControl, annotatingOn);
+    if (next) {
+      previousCursor = document.documentElement.style.cursor;
+      document.documentElement.style.cursor = "crosshair";
+      inspectorStatusLabel.textContent =
+        "Annotation · Click an element to add a note · Esc to exit";
+    } else {
+      document.documentElement.style.cursor = previousCursor;
+      hoveredElement = null;
+      pinnedElement = null;
+      inspectorLayer.classList.add("gf-hidden");
+      closeIssuePanel();
+    }
+    if (panelOpen) renderPanel();
     scheduleRender();
   }
 
@@ -1264,7 +1857,12 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
   function render() {
     if (destroyed) return;
     const showRoot =
-      isVisible() || rulersVisible() || inspectorOn || (options.panel !== false && panelOpen);
+      isVisible() ||
+      rulersVisible() ||
+      inspectorOn ||
+      annotatingOn ||
+      options.toolbar !== false ||
+      (options.panel !== false && panelOpen);
     root.classList.toggle("gf-hidden", !showRoot);
     if (!showRoot) return;
     geometry = currentGeometry();
@@ -1290,7 +1888,7 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     if (destroyed || frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      if (!isVisible() && !rulersVisible() && !inspectorOn) return;
+      if (!isVisible() && !rulersVisible() && !inspectorOn && !annotatingOn) return;
       positionGuides();
       renderRulers();
       renderInspector();
@@ -1786,7 +2384,8 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
       updateDrag(event);
       return;
     }
-    if (inspectorOn) {
+    if (inspectorOn || annotatingOn) {
+      if (isGuideFrameUiEvent(event)) return;
       hoveredElement = inspectedElementAt(event.clientX, event.clientY);
       renderInspector();
     }
@@ -1828,7 +2427,7 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
   const onScroll = () => scheduleSync();
 
   function announceInspector(message: string) {
-    inspectorStatus.textContent = message;
+    inspectorStatusLabel.textContent = message;
   }
 
   function moveInspectorSelection(key: string) {
@@ -1919,6 +2518,13 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && confirmingIssueClear) {
+      event.preventDefault();
+      confirmingIssueClear = false;
+      renderIssues();
+      issueRemoveAll.focus();
+      return;
+    }
     if (inspectorOn && event.key === "Alt") {
       inspectorDetailOn = true;
       inspectorAdvancedOn = event.shiftKey;
@@ -1942,9 +2548,15 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
       return;
     }
 
-    // Ignore keystrokes an IME is still composing, and anything typed into a field.
+    // Ignore keystrokes an IME is still composing.
     if (event.isComposing || event.keyCode === 229) return;
-    if (isEditableTarget(event.target)) return;
+
+    if (event.key === "Escape" && !issuePanel.classList.contains("gf-hidden")) {
+      event.preventDefault();
+      closeIssuePanel();
+      focusToolbar();
+      return;
+    }
 
     if (event.key === "Escape" && clearMenuOpen) {
       event.preventDefault();
@@ -1952,6 +2564,9 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
       clearControl.focus();
       return;
     }
+
+    // Ignore shortcuts typed into a field.
+    if (isEditableTarget(event.target) || event.composedPath().some(isEditableTarget)) return;
 
     if (inspectorOn && !event.metaKey && !event.ctrlKey && !event.altKey) {
       if (event.key.startsWith("Arrow") && moveInspectorSelection(event.key)) {
@@ -2010,6 +2625,12 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
         selectOnly(null);
         return;
       }
+    }
+
+    if (event.key === "Escape" && annotatingOn) {
+      event.preventDefault();
+      setAnnotating(false);
+      return;
     }
 
     if (event.key === "Escape" && inspectorOn) {
@@ -2112,6 +2733,19 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     event.preventDefault();
   });
   gridControl.addEventListener("click", () => setVisible(!isVisible()));
+  toolbarGrid.addEventListener("click", () => setVisible(!isVisible()));
+  toolbarRulers.addEventListener("click", () => setRulersVisible(!rulersOn));
+  toolbarGuides.addEventListener("click", () => setGuidesVisible(!guidesOn));
+  toolbarInspector.addEventListener("click", () => setInspector(!inspectorOn));
+  toolbarCollapse.addEventListener("click", () => setToolbarCollapsed(!toolbarCollapsed));
+  toolbarMore.addEventListener("click", () => {
+    if (options.panel === false) return;
+    panelOpen = !panelOpen;
+    if (!panelOpen) clearMenuOpen = false;
+    safeWrite(DEFAULT_PANEL_STORAGE_KEY, String(panelOpen));
+    renderPanel();
+    renderIssueToolbar();
+  });
   rulersControl.addEventListener("click", () => {
     rulersOn = !rulersOn;
     scheduleRender();
@@ -2121,6 +2755,47 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     scheduleRender();
   });
   inspectorControl.addEventListener("click", () => setInspector(!inspectorOn));
+  annotateControl.addEventListener("click", () => setAnnotating(!annotatingOn));
+  issueAction.addEventListener("click", () => setAnnotating(!annotatingOn));
+  issueInput.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229)
+      return;
+    event.preventDefault();
+    saveIssueDraft();
+  });
+  issueReviewAction.addEventListener("click", () => {
+    if (issuePanelMode === "review") closeIssuePanel();
+    else openIssueReview();
+  });
+  issuePanelClose.addEventListener("click", () => {
+    closeIssuePanel();
+    focusToolbar();
+  });
+  issueCancel.addEventListener("click", () => {
+    closeIssuePanel();
+    focusToolbar();
+  });
+  issueRemoveAll.addEventListener("click", () => {
+    confirmingIssueClear = true;
+    renderIssues();
+    issueClearCancel.focus();
+  });
+  issueClearCancel.addEventListener("click", () => {
+    confirmingIssueClear = false;
+    renderIssues();
+    issueRemoveAll.focus();
+  });
+  issueClearConfirmButton.addEventListener("click", () => {
+    if (!confirmingIssueClear || issues.length === 0) return;
+    issues = [];
+    confirmingIssueClear = false;
+    persistIssues();
+    renderIssues();
+    issuePanelClose.focus();
+    announceInspector("Annotation · Removed all saved notes");
+  });
+  issueSave.addEventListener("click", saveIssueDraft);
+  issueCopy.addEventListener("click", () => void copyIssueHandoff());
   lockControl.addEventListener("click", () => {
     const previous = cloneGuides(guides);
     const anyUnlocked = guides.some((guide) => !guide.locked);
@@ -2163,20 +2838,19 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
   });
 
   const onWindowPointerDown = (event: PointerEvent) => {
-    if (inspectorOn && event.target !== host) {
+    if (isGuideFrameUiEvent(event)) return;
+    if (inspectorOn || annotatingOn) {
       const inspected = inspectedElementAt(event.clientX, event.clientY);
       if (inspected) {
-        pinnedElement = pinnedElement === inspected ? null : inspected;
+        pinnedElement = annotatingOn ? inspected : pinnedElement === inspected ? null : inspected;
         hoveredElement = inspected;
         renderInspector();
+        if (annotatingOn) beginIssueDraft();
       }
       event.preventDefault();
       event.stopImmediatePropagation();
       return;
     }
-    // Shadow-DOM events retarget to the host, so a different target means the
-    // click landed on the page rather than on GuideFrame UI.
-    if (event.target === host) return;
     if (event.button === 0 && event.shiftKey && guidesOn && (isVisible() || rulersVisible())) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -2187,14 +2861,14 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
   };
 
   const blockPageInteraction = (event: Event) => {
-    if (event.target === host) return;
+    if (isGuideFrameUiEvent(event)) return;
     if (event.type === "click" && suppressNextPageClick) {
       suppressNextPageClick = false;
       event.preventDefault();
       event.stopImmediatePropagation();
       return;
     }
-    if (!inspectorOn) return;
+    if (!inspectorOn && !annotatingOn) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   };
@@ -2235,7 +2909,9 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     // Showing or hiding the overlay brings the rulers with it, so the master
     // toggle reveals everything that was configured. Shift+R moves them alone.
     rulersOn = next && normaliseRulers(options.rulers) !== null;
+    setPressed(gridControl, isVisible());
     options.onVisibleChange?.(next);
+    if (panelOpen) renderPanel();
     scheduleRender();
   }
 
@@ -2246,6 +2922,7 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     commitGuides([]);
   }
 
+  renderIssues();
   render();
 
   return {
@@ -2264,7 +2941,7 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
       if (destroyed) return;
       destroyed = true;
       finishNudgeSequence();
-      if (inspectorOn) document.documentElement.style.cursor = previousCursor;
+      if (inspectorOn || annotatingOn) document.documentElement.style.cursor = previousCursor;
       if (marquee) restoreSelection();
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener("pointerdown", onWindowPointerDown, true);
@@ -2289,6 +2966,12 @@ export function createGuideframe(initialOptions: GuideframeOptions = {}): Guidef
     },
     setVisible,
     isVisible,
+    setRulersVisible,
+    setGuidesVisible,
+    setInspectorEnabled: setInspector,
+    setAnnotationEnabled: setAnnotating,
+    setSnapOptions,
+    registerInteractiveElement,
     getGuides: () => guides.slice(),
     setGuides: (next: Guide[]) => {
       finishNudgeSequence();

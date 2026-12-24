@@ -38,6 +38,74 @@ afterEach(() => {
 });
 
 describe("createGuideframe", () => {
+  it("shows the packaged control toolbar and wires its primary controls", () => {
+    const instance = createGuideframe();
+    const toolbar = shadow()?.querySelector<HTMLElement>(".gf-issue-toolbar");
+    expect(toolbar?.classList).not.toContain("gf-hidden");
+    expect(toolbar?.querySelectorAll("button .gf-issue-icon").length).toBe(
+      toolbar?.querySelectorAll("button").length,
+    );
+    expect(toolbar?.querySelectorAll(".gf-issue-divider")).toHaveLength(2);
+    expect(toolbar?.querySelector(".gf-issue-inspector")?.nextElementSibling?.className).toBe(
+      "gf-issue-divider",
+    );
+    expect(toolbar?.querySelector(".gf-issue-copy")?.nextElementSibling?.className).toBe(
+      "gf-issue-divider",
+    );
+
+    const grid = shadow()?.querySelector<HTMLButtonElement>(".gf-issue-grid");
+    expect(instance.isVisible()).toBe(true);
+    grid?.click();
+    expect(instance.isVisible()).toBe(false);
+    grid?.click();
+    expect(instance.isVisible()).toBe(true);
+
+    shadow()?.querySelector<HTMLButtonElement>(".gf-issue-more")?.click();
+    expect(shadow()?.querySelector(".gf-panel")?.classList).not.toContain("gf-hidden");
+    instance.destroy();
+  });
+
+  it("collapses the toolbar and restores the choice on the next mount", () => {
+    let instance = createGuideframe();
+    const toolbar = () => shadow()?.querySelector(".gf-issue-toolbar");
+    const toggle = () => shadow()?.querySelector<HTMLButtonElement>(".gf-issue-collapse");
+    expect(toggle()?.getAttribute("aria-expanded")).toBe("true");
+
+    toggle()?.click();
+    expect(toolbar()?.classList).toContain("gf-issue-toolbar-collapsed");
+    expect(toggle()?.getAttribute("aria-label")).toBe("Expand toolbar");
+    expect(toggle()?.getAttribute("aria-expanded")).toBe("false");
+    instance.destroy();
+
+    instance = createGuideframe();
+    expect(toolbar()?.classList).toContain("gf-issue-toolbar-collapsed");
+    toggle()?.click();
+    expect(toolbar()?.classList).not.toContain("gf-issue-toolbar-collapsed");
+    instance.destroy();
+  });
+
+  it("marks active modes and keeps focus reachable while the toolbar is collapsed", async () => {
+    const target = document.createElement("button");
+    document.body.append(target);
+    const instance = createGuideframe();
+    const toggle = shadow()?.querySelector<HTMLButtonElement>(".gf-issue-collapse");
+    toggle?.click();
+    expect(toggle?.classList).not.toContain("gf-issue-collapse-active");
+
+    instance.setAnnotationEnabled(true);
+    await flush();
+    expect(toggle?.classList).toContain("gf-issue-collapse-active");
+
+    target.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    shadow()?.querySelector<HTMLButtonElement>(".gf-issue-close")?.click();
+    expect(shadow()?.activeElement).toBe(toggle);
+
+    instance.setAnnotationEnabled(false);
+    await flush();
+    expect(toggle?.classList).not.toContain("gf-issue-collapse-active");
+    instance.destroy();
+  });
+
   it("mounts an isolated shadow root on the body", () => {
     const instance = createGuideframe();
     expect(root()).not.toBeNull();
@@ -753,7 +821,7 @@ describe("createGuideframe", () => {
     // shift+r was a silent no-op until the grid was toggled on first.
     const instance = createGuideframe({ rulers: true, defaultVisible: false });
     await flush();
-    expect(shadow()?.querySelector(".gf-root")?.classList.contains("gf-hidden")).toBe(true);
+    expect(shadow()?.querySelector(".gf-root")?.classList.contains("gf-hidden")).toBe(false);
 
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "R", shiftKey: true }));
     await flush();
@@ -773,7 +841,7 @@ describe("createGuideframe", () => {
 
     instance.setVisible(false);
     await flush();
-    expect(shadow()?.querySelector(".gf-root")?.classList.contains("gf-hidden")).toBe(true);
+    expect(shadow()?.querySelector(".gf-root")?.classList.contains("gf-hidden")).toBe(false);
 
     // ...and shift+r brings just the rulers back, without the grid.
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "R", shiftKey: true }));
@@ -785,10 +853,10 @@ describe("createGuideframe", () => {
 
   it("keeps rulers in step with the grid on load", async () => {
     // `rulers` alone must not change how an existing setup looks on first paint:
-    // with the grid hidden, the whole overlay stays hidden.
+    // with the grid hidden, the toolbar remains available and the grid stays hidden.
     const instance = createGuideframe({ rulers: true, defaultVisible: false });
     await flush();
-    expect(shadow()?.querySelector(".gf-root")?.classList.contains("gf-hidden")).toBe(true);
+    expect(shadow()?.querySelector(".gf-root")?.classList.contains("gf-hidden")).toBe(false);
 
     // Toggling the grid on brings the rulers with it.
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "g", ctrlKey: true, metaKey: true }));
@@ -1395,7 +1463,132 @@ describe("createGuideframe", () => {
     instance.destroy();
   });
 
+  it("opens a route-scoped note directly from annotation selection and supports Enter submission", async () => {
+    window.localStorage.removeItem("guideframe:panel");
+    const pinned = document.createElement("div");
+    pinned.className = "icon";
+    const hovered = document.createElement("span");
+    hovered.className = "label";
+    const underlying = document.createElement("aside");
+    underlying.className = "underlying";
+    document.body.append(pinned, hovered, underlying);
+    vi.spyOn(pinned, "getBoundingClientRect").mockReturnValue({
+      x: 20,
+      y: 20,
+      left: 20,
+      top: 20,
+      right: 36,
+      bottom: 36,
+      width: 16,
+      height: 16,
+    } as DOMRect);
+    vi.spyOn(hovered, "getBoundingClientRect").mockReturnValue({
+      x: 44,
+      y: 20,
+      left: 44,
+      top: 20,
+      right: 100,
+      bottom: 40,
+      width: 56,
+      height: 20,
+    } as DOMRect);
+    const inspected: Element = pinned;
+    Object.defineProperty(document, "elementsFromPoint", {
+      configurable: true,
+      value: () => [inspected],
+    });
+
+    const instance = createGuideframe({
+      getElementContext: (element) =>
+        element === pinned ? { framework: "React", componentStack: ["ProductPage", "Icon"] } : null,
+    });
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "g", metaKey: true, shiftKey: true }));
+    await flush();
+    const annotateToggle = Array.from(
+      shadow()?.querySelectorAll<HTMLButtonElement>("button") ?? [],
+    ).find((button) => button.textContent?.includes("Annotate issues"));
+    annotateToggle?.click();
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 25, clientY: 25 }));
+    document.body.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 25,
+        clientY: 25,
+      }),
+    );
+    const input = shadow()?.querySelector<HTMLTextAreaElement>(".gf-issue-input");
+    expect(input).not.toBeNull();
+    expect(shadow()?.querySelector(".gf-issue-context")?.textContent).toContain("div.icon");
+    expect(shadow()?.querySelector(".gf-issue-context")?.textContent).toContain(
+      "React: ProductPage > Icon",
+    );
+    expect(shadow()?.querySelector(".gf-issue-context")?.textContent).toContain("Selector:");
+    expect(shadow()?.querySelector(".gf-issue-context")?.textContent).not.toContain(
+      "aside.underlying",
+    );
+
+    if (!input) throw new Error("Issue request field was not rendered");
+    shadow()?.querySelector<HTMLButtonElement>(".gf-issue-primary")?.click();
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(shadow()?.querySelector(".gf-issue-row")).toBeNull();
+    input.value = "Align the icon\nand label";
+    const shiftEnter = new KeyboardEvent("keydown", {
+      key: "Enter",
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    input.dispatchEvent(shiftEnter);
+    expect(shiftEnter.defaultPrevented).toBe(false);
+    expect(shadow()?.querySelector(".gf-issue-panel")?.classList).not.toContain("gf-hidden");
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      }),
+    );
+    expect(shadow()?.querySelector(".gf-issue-panel")?.classList).toContain("gf-hidden");
+    expect(shadow()?.querySelector(".gf-issue-review-toggle")?.textContent).toContain("1");
+    const savedIssues = Object.keys(localStorage)
+      .find((key) => key.startsWith("guideframe:issues:v1:"))
+      ?.toString();
+    expect(savedIssues).toBeDefined();
+    const savedIssue = JSON.parse(localStorage.getItem(savedIssues ?? "") ?? "[]")[0];
+    expect(savedIssue.targetComponents).toEqual(["ProductPage", "Icon"]);
+    expect(savedIssue.targetSelector).toContain("div");
+    shadow()?.querySelector<HTMLButtonElement>(".gf-issue-review-toggle")?.click();
+    expect(shadow()?.querySelector(".gf-issue-row strong")?.textContent).toBe(
+      "Align the icon\nand label",
+    );
+    const removeAll = shadow()?.querySelector<HTMLButtonElement>(".gf-issue-remove-all");
+    removeAll?.click();
+    expect(shadow()?.querySelector(".gf-issue-clear-confirm")?.classList).not.toContain(
+      "gf-hidden",
+    );
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(shadow()?.querySelector(".gf-issue-clear-confirm")?.classList).toContain("gf-hidden");
+    expect(shadow()?.querySelector(".gf-issue-row")).not.toBeNull();
+
+    removeAll?.click();
+    shadow()?.querySelector<HTMLButtonElement>(".gf-issue-clear-cancel")?.click();
+    expect(shadow()?.querySelector(".gf-issue-row")).not.toBeNull();
+    removeAll?.click();
+    shadow()?.querySelector<HTMLButtonElement>(".gf-issue-danger")?.click();
+    expect(shadow()?.querySelector(".gf-issue-row")).toBeNull();
+    expect(shadow()?.querySelector(".gf-issue-empty")?.textContent).toBe(
+      "No issues saved for this page.",
+    );
+    expect(JSON.parse(localStorage.getItem(savedIssues ?? "") ?? "[]")).toEqual([]);
+
+    instance.destroy();
+  });
+
   it("keeps GuideFrame panel controls interactive during inspection", async () => {
+    window.localStorage.removeItem("guideframe:panel");
     const instance = createGuideframe();
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "g", metaKey: true, shiftKey: true }));
     await flush();
@@ -1413,6 +1606,36 @@ describe("createGuideframe", () => {
     await flush();
     expect(instance.isVisible()).toBe(false);
     expect(gridToggle?.getAttribute("aria-checked")).toBe("false");
+    instance.destroy();
+  });
+
+  it("allows custom docks to control overlay modes through the instance API", async () => {
+    window.localStorage.removeItem("guideframe:panel");
+    const dock = document.createElement("nav");
+    const dockButton = document.createElement("button");
+    dock.append(dockButton);
+    document.body.append(dock);
+    const instance = createGuideframe({ rulers: true });
+    const unregisterDock = instance.registerInteractiveElement(dock);
+    instance.setRulersVisible(false);
+    instance.setGuidesVisible(false);
+    instance.setInspectorEnabled(true);
+    await flush();
+
+    expect(shadow()?.querySelector(".gf-ruler-x")?.classList).toContain("gf-hidden");
+    expect(shadow()?.querySelector(".gf-guides-layer")?.classList).toContain("gf-hidden");
+    expect(shadow()?.querySelector(".gf-inspector-layer")?.classList).not.toContain("gf-hidden");
+
+    instance.setInspectorEnabled(false);
+    instance.setAnnotationEnabled(true);
+    await flush();
+    expect(shadow()?.querySelector(".gf-inspector-layer")?.classList).not.toContain("gf-hidden");
+    expect(document.documentElement.style.cursor).toBe("crosshair");
+    const dockPointer = new PointerEvent("pointerdown", { bubbles: true, cancelable: true });
+    dockButton.dispatchEvent(dockPointer);
+    expect(dockPointer.defaultPrevented).toBe(false);
+    instance.setAnnotationEnabled(false);
+    unregisterDock();
     instance.destroy();
   });
 

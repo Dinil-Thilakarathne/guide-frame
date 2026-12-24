@@ -108,7 +108,7 @@ describe("GuideframeGrid", () => {
   it("persists visibility across mounts", () => {
     localStorage.setItem("guideframe:visible", "false");
     render(<GuideframeGrid />);
-    expect(shadow()?.querySelector(".gf-root")?.classList.contains("gf-hidden")).toBe(true);
+    expect(shadow()?.querySelector(".gf-grid-layer")?.classList.contains("gf-hidden")).toBe(true);
   });
 
   it("toggles with mod+g", async () => {
@@ -117,6 +117,6 @@ describe("GuideframeGrid", () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "g", metaKey: true }));
       await tick();
     });
-    expect(shadow()?.querySelector(".gf-root")?.classList.contains("gf-hidden")).toBe(true);
+    expect(shadow()?.querySelector(".gf-grid-layer")?.classList.contains("gf-hidden")).toBe(true);
   });
 });

@@ -33,6 +33,16 @@ export type SnapOptions = {
   threshold?: number;
 };
 
+/** Framework metadata associated with a DOM element, when a renderer exposes it. */
+export type GuideframeElementContext = {
+  /** Framework name shown beside a resolved component stack. */
+  framework?: string;
+  /** Component names ordered from the page root toward the selected element. */
+  componentStack?: string[];
+  /** Optional source location supplied by a renderer or development transform. */
+  source?: string;
+};
+
 export type RulerOptions = {
   /** Thickness of each ruler strip in CSS pixels. */
   size?: number;
@@ -73,6 +83,12 @@ export type GuideframeOptions = {
 
   /** Enable the compact floating control panel. Open it with Mod+Shift+G. */
   panel?: boolean;
+  /** Show the built-in floating toolbar. Defaults to true. */
+  toolbar?: boolean;
+  /** Position the issue actions within a custom dock. Values are CSS pixels from the viewport edges. */
+  issueToolbarPosition?: { right?: number; bottom?: number };
+  /** Resolve optional framework metadata for the selected DOM element. */
+  getElementContext?: (element: Element) => GuideframeElementContext | null | undefined;
 
   shortcut?: boolean;
   storageKey?: string;
@@ -98,6 +114,12 @@ export type GuideframeInstance = {
   destroy: () => void;
   setVisible: (visible: boolean) => void;
   isVisible: () => boolean;
+  setRulersVisible: (visible: boolean) => void;
+  setGuidesVisible: (visible: boolean) => void;
+  setInspectorEnabled: (enabled: boolean) => void;
+  setAnnotationEnabled: (enabled: boolean) => void;
+  setSnapOptions: (options: Partial<Pick<SnapOptions, "elements" | "columns" | "guides">>) => void;
+  registerInteractiveElement: (element: Element) => () => void;
   getGuides: () => Guide[];
   setGuides: (guides: Guide[]) => void;
   clearGuides: () => void;
