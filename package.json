@@ -1,7 +1,7 @@
 {
   "name": "guide-frame",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "packageManager": "npm@11.9.0",
   "workspaces": [
     "packages/*",

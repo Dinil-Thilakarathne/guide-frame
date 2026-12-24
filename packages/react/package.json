@@ -1,6 +1,6 @@
 {
   "name": "@guideframe/react",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": false,
   "license": "MIT",
   "type": "module",
@@ -33,7 +33,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@guideframe/core": "0.3.0"
+    "@guideframe/core": "0.4.0"
   },
   "repository": {
     "type": "git",
