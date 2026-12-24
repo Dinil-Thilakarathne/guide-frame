@@ -1,0 +1,10 @@
+node_modules
+stills
+sheet.jpg
+seg-*
+score.wav
+events.json
+render.log
+render.pid
+*.mp4
+media/*.woff2
